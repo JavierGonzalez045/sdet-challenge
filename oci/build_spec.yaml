@@ -1,0 +1,115 @@
+# OCI DevOps Build Pipeline — sdet-challenge
+# Spec oficial: https://docs.oracle.com/en-us/iaas/Content/devops/using/build_specs.htm
+# Ruta en el repo: oci/build_spec.yaml (configurar en el Managed Build stage).
+# Sustituir OCIR_* por el tenancy real. Secretos solo vía vaultVariables / Instance Principals.
+version: 0.1
+component: build
+timeoutInSeconds: 7200
+shell: bash
+failImmediatelyOnError: true
+
+env:
+  variables:
+    IMAGE_NAME: "sdet-challenge"
+    OCIR_REGION: "us-ashburn-1"
+    OCIR_NAMESPACE: "your-tenancy-namespace"
+    OCIR_REPO: "sdet-challenge"
+    LOAD_PROFILE: "smoke"
+  vaultVariables:
+    # OCID del secreto JWT en OCI Vault (acceso por Dynamic Group del build runner).
+    JWT_SECRET_KEY: "ocid1.vaultsecret.oc1..example-replace-me"
+  exportedVariables:
+    - IMAGE_TAG
+    - OCIR_IMAGE
+
+steps:
+  - type: Command
+    name: "Lint & Static Checks"
+    timeoutInSeconds: 900
+    failImmediatelyOnError: true
+    command: |
+      set -euo pipefail
+      cd "${OCI_PRIMARY_SOURCE_DIR}"
+      mkdir -p reports
+      python -m venv .venv
+      # shellcheck disable=SC1091
+      . .venv/bin/activate
+      pip install -U pip
+      pip install -e .
+      python scripts/ai_harness_gate.py . | tee reports/harness-gate-ci.json
+      python -m json.tool reports/harness-gate-ci.json > /dev/null
+
+  - type: Command
+    name: "Build & Start SUT"
+    timeoutInSeconds: 2400
+    failImmediatelyOnError: true
+    command: |
+      set -euo pipefail
+      cd "${OCI_PRIMARY_SOURCE_DIR}"
+      IMAGE_TAG="${OCI_BUILD_RUN_ID:-local}"
+      OCIR_IMAGE="${OCIR_REGION}.ocir.io/${OCIR_NAMESPACE}/${OCIR_REPO}:${IMAGE_TAG}"
+      export IMAGE_TAG OCIR_IMAGE JWT_SECRET_KEY
+      echo "OCIR_IMAGE=${OCIR_IMAGE}"
+      # Mismos verbos validados en local.
+      python scripts/docker_qa.py prepare
+      docker tag "${IMAGE_NAME}:latest" "${OCIR_IMAGE}"
+      docker compose -f docker-compose.yml up -d --wait sut
+      python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"
+
+  - type: Command
+    name: "Playwright API + E2E Headless"
+    timeoutInSeconds: 2400
+    failImmediatelyOnError: true
+    command: |
+      set -euo pipefail
+      cd "${OCI_PRIMARY_SOURCE_DIR}"
+      mkdir -p reports/test-results
+      export JWT_SECRET_KEY
+      # Workers internos de Playwright en paralelo; traces/screenshots on failure.
+      python scripts/docker_qa.py run playwright
+
+  - type: Command
+    name: "Locust Smoke Load Test + SLO Gate"
+    timeoutInSeconds: 1800
+    failImmediatelyOnError: true
+    command: |
+      set -euo pipefail
+      cd "${OCI_PRIMARY_SOURCE_DIR}"
+      export LOAD_PROFILE="${LOAD_PROFILE:-smoke}" JWT_SECRET_KEY
+      python scripts/docker_qa.py run locust
+
+  - type: Command
+    name: "AI Harness & MCP Contract Gate"
+    timeoutInSeconds: 1800
+    failImmediatelyOnError: true
+    command: |
+      set -euo pipefail
+      cd "${OCI_PRIMARY_SOURCE_DIR}"
+      export JWT_SECRET_KEY
+      python scripts/docker_qa.py run harness
+      python scripts/docker_qa.py run mcp
+
+  - type: Command
+    name: "Publish Artifacts"
+    timeoutInSeconds: 1200
+    failImmediatelyOnError: true
+    command: |
+      set -euo pipefail
+      cd "${OCI_PRIMARY_SOURCE_DIR}"
+      mkdir -p artifacts reports
+      # Bundle único: JUnit XML, HTML/traces Playwright, Locust CSV/HTML/JSON, evals.
+      tar -czf artifacts/qa-reports.tar.gz -C reports .
+      IMAGE_TAG="${OCI_BUILD_RUN_ID:-local}"
+      OCIR_IMAGE="${OCIR_REGION}.ocir.io/${OCIR_NAMESPACE}/${OCIR_REPO}:${IMAGE_TAG}"
+      docker tag "${IMAGE_NAME}:latest" "${OCIR_IMAGE}"
+      docker push "${OCIR_IMAGE}"
+      ls -la artifacts
+      echo "Published ${OCIR_IMAGE}"
+
+outputArtifacts:
+  - name: sdet-challenge-image
+    type: DOCKER_IMAGE
+    location: sdet-challenge:latest
+  - name: qa-reports-bundle
+    type: BINARY
+    location: artifacts/qa-reports.tar.gz

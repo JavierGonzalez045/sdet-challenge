@@ -1,0 +1,29 @@
+{
+  "name": "sdet-challenge-e2e",
+  "version": "1.0.0",
+  "description": "Suite E2E/API con Playwright + TypeScript para el Portal de Transferencias (sdet-challenge)",
+  "scripts": {
+    "test": "npx playwright test",
+    "test:chromium": "npx playwright test --project=chromium",
+    "test:headed": "npx playwright test --headed --project=chromium",
+    "test:ui": "npx playwright test --ui",
+    "test:debug": "npx playwright test --debug",
+    "test:smoke": "npx playwright test --grep @smoke",
+    "test:api": "npx playwright test tests/api",
+    "test:e2e": "npx playwright test tests/transfers",
+    "report": "npx playwright show-report ../reports/playwright-html"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@playwright/test": "^1.50.0",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^22.0.0",
+    "better-sqlite3": "^13.2.0",
+    "decimal.js": "^10.6.0",
+    "dotenv": "^18.0.10",
+    "typescript": "^7.0.2"
+  }
+}

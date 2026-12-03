@@ -1,0 +1,74 @@
+import path from "node:path";
+import { defineConfig, devices } from "@playwright/test";
+import dotenv from "dotenv";
+
+/**
+ * Configuración de Playwright para la suite E2E/API del Portal de Transferencias.
+ *
+ * - Trace y screenshot **solo en fallo** (evidencia para CI/CD).
+ * - Reportes HTML + JUnit XML en `../reports/`.
+ * - Arranque automático del SUT si `/health` no responde.
+ *
+ * @see https://playwright.dev/docs/test-configuration
+ * @see e2e/.env.example
+ */
+
+dotenv.config({ path: path.resolve(__dirname, ".env") });
+dotenv.config({ path: path.resolve(__dirname, "../.env") });
+
+const BASE_URL = (process.env["BASE_URL"] ?? "http://localhost:8000").replace(
+  /\/$/,
+  "",
+);
+const REPO_ROOT = path.resolve(__dirname, "..");
+const PYTHON = path.resolve(REPO_ROOT, ".venv/bin/python");
+
+export default defineConfig({
+  testDir: "./tests",
+  fullyParallel: true,
+  forbidOnly: !!process.env["CI"],
+  retries: process.env["CI"] ? 2 : 0,
+  workers: process.env["CI"] ? 2 : undefined,
+  timeout: 60_000,
+
+  outputDir: "../reports/test-results",
+
+  reporter: [
+    ["list"],
+    ["html", { outputFolder: "../reports/playwright-html", open: "never" }],
+    ["junit", { outputFile: "../reports/playwright-junit.xml" }],
+  ],
+
+  use: {
+    baseURL: BASE_URL,
+    /* Captura screenshot y trace solo cuando falla — evidencia para CI/CD */
+    screenshot: "only-on-failure",
+    video: "retain-on-failure",
+    trace: "retain-on-failure",
+  },
+
+  /* Chromium es el navegador de CI; firefox/webkit opcionales vía --project */
+  projects: [
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
+    },
+  ],
+
+  /*
+   * Arranque local del SUT vía .venv. En Docker Compose el servicio `sut` ya
+   * está healthy: fijar PLAYWRIGHT_REUSE_SUT=1 para no invocar webServer.
+   */
+  ...(process.env["PLAYWRIGHT_REUSE_SUT"] === "1"
+    ? {}
+    : {
+        webServer: {
+          command: `${PYTHON} -m uvicorn app.main:app --host 127.0.0.1 --port 8000`,
+          cwd: REPO_ROOT,
+          url: `${BASE_URL}/health`,
+          reuseExistingServer: !process.env["CI"],
+          timeout: 60_000,
+        },
+      }),
+});
+

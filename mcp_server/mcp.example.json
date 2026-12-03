@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "sdet-challenge-qa": {
+      "command": "python",
+      "args": ["mcp_server/qa_mcp_server.py"],
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "DATABASE_PATH": "./data/sdet_challenge.db"
+      }
+    }
+  }
+}

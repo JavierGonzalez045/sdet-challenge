@@ -1,0 +1,47 @@
+# Documentación interna y guiones (solo locales)
+docs/
+guion/
+.cursorrules
+
+# Entorno y control de versiones
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+.git/
+.gitignore
+
+# Bases de datos y datos locales
+*.db*
+data/
+
+# Reportes generados (el bind mount los crea en runtime)
+reports/*
+!reports/.gitkeep
+
+# Dependencias y caches
+**/node_modules/
+**/__pycache__/
+**/*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+e2e/dist/
+e2e/test-results/
+e2e/playwright-report/
+e2e/blob-report/
+e2e/.env
+*.egg-info/
+dist/
+build/
+
+# IDE / SO
+.DS_Store
+.idea/
+.vscode/
+*.log
+*.swp
+*.ipynb
+*.md.bak
+agent-transcripts/

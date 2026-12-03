@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:," />
+  <title>Iniciar sesión — Portal de Transferencias</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+
+  <!-- Topbar -->
+  <header class="topbar" role="banner">
+    <a href="/login" class="topbar__brand" aria-label="Ir al inicio">
+      <div class="topbar__logo" aria-hidden="true">M</div>
+      <span class="topbar__name">Móvil <span>Bank</span></span>
+    </a>
+  </header>
+
+  <!-- Contenido principal -->
+  <main class="page-wrapper" role="main">
+    <div class="card card--login" role="region" aria-label="Formulario de inicio de sesión">
+
+      <div class="login-header">
+        <div class="login-header__logo" aria-hidden="true">M</div>
+        <h1 class="login-header__title">Móvil <span>Bank</span></h1>
+        <p class="login-header__subtitle">Ingresa a tu cuenta</p>
+      </div>
+
+      <!-- Alerta de error -->
+      <div
+        id="login-error"
+        data-testid="login-error"
+        class="alert alert--error"
+        role="alert"
+        aria-live="assertive"
+        aria-atomic="true"
+      >
+        <span class="alert__icon" aria-hidden="true">⚠️</span>
+        <span id="login-error-msg">Credenciales inválidas. Verifica tu usuario y contraseña.</span>
+      </div>
+
+      <!-- Formulario -->
+      <form id="login-form" novalidate aria-label="Formulario de autenticación">
+
+        <div class="form-group">
+          <label class="form-label" for="username">Nombre de usuario</label>
+          <input
+            id="username"
+            data-testid="username-input"
+            type="text"
+            class="form-control"
+            placeholder="ej. alice"
+            autocomplete="username"
+            required
+            aria-required="true"
+          />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="password">Contraseña</label>
+          <input
+            id="password"
+            data-testid="password-input"
+            type="password"
+            class="form-control"
+            placeholder="••••••••"
+            autocomplete="current-password"
+            required
+            aria-required="true"
+          />
+        </div>
+
+        <button
+          id="login-button"
+          data-testid="login-button"
+          type="submit"
+          class="btn btn--primary"
+          aria-label="Iniciar sesión"
+        >
+          Iniciar sesión
+        </button>
+
+      </form>
+
+    </div>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

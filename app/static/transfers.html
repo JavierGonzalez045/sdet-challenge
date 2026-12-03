@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:," />
+  <title>Transferencias — Portal de Transferencias</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+
+  <!-- Topbar -->
+  <header class="topbar" role="banner">
+    <a href="/transfers" class="topbar__brand" aria-label="Portal de transferencias">
+      <div class="topbar__logo" aria-hidden="true">M</div>
+      <span class="topbar__name">Móvil <span>Bank</span></span>
+    </a>
+    <div class="topbar__actions">
+      <span class="topbar__user" id="topbar-username" aria-label="Usuario autenticado" data-testid="topbar-username"></span>
+      <button
+        id="logout-button"
+        data-testid="logout-button"
+        class="btn btn--ghost"
+        aria-label="Cerrar sesión"
+      >
+        Cerrar sesión
+      </button>
+    </div>
+  </header>
+
+  <!-- Contenido principal -->
+  <main class="page-wrapper" role="main">
+    <div class="card card--transfers" role="region" aria-label="Portal de transferencias">
+
+      <!-- Alerta éxito -->
+      <div
+        id="success-toast"
+        data-testid="success-toast"
+        class="alert alert--success"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        <span class="alert__icon" aria-hidden="true">✅</span>
+        <span id="success-msg">Transferencia realizada con éxito.</span>
+      </div>
+
+      <!-- Alerta error -->
+      <div
+        id="error-toast"
+        data-testid="error-toast"
+        class="alert alert--error"
+        role="alert"
+        aria-live="assertive"
+        aria-atomic="true"
+      >
+        <span class="alert__icon" aria-hidden="true">⚠️</span>
+        <span id="error-msg">Ha ocurrido un error al procesar la transferencia.</span>
+      </div>
+
+      <!-- Sección saldo -->
+      <section aria-label="Balance disponible">
+        <div class="balance-section" data-testid="balance-section">
+          <div>
+            <p class="balance-section__label">Balance disponible</p>
+            <p>
+              <span
+                id="balance-display"
+                data-testid="balance-display"
+                aria-label="Balance disponible"
+              >—</span>
+              <span
+                id="balance-currency"
+                data-testid="balance-currency"
+                class="balance-section__currency"
+              ></span>
+            </p>
+            <p
+              id="balance-account-id"
+              data-testid="balance-account-id"
+              class="balance-section__account-id"
+            ></p>
+          </div>
+          <div style="text-align:right;">
+            <p class="balance-section__label">Cuenta origen</p>
+            <select
+              id="from-account"
+              data-testid="from-account-select"
+              class="form-control"
+              style="background:#fff;color:#1A1A2E;min-width:140px;"
+              aria-label="Cuenta de origen"
+            >
+              <option value="">Cargando...</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- Formulario transferencia -->
+      <section aria-label="Nueva transferencia">
+        <h2 class="section-title">Nueva transferencia</h2>
+
+        <form id="transfer-form" novalidate aria-label="Formulario de transferencia">
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="to-account">Cuenta destino</label>
+              <input
+                id="to-account"
+                data-testid="to-account-input"
+                type="text"
+                class="form-control"
+                placeholder="ej. DO-2002"
+                required
+                aria-required="true"
+              />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="amount">Monto</label>
+              <input
+                id="amount"
+                data-testid="amount-input"
+                type="number"
+                class="form-control"
+                placeholder="0.00"
+                step="0.01"
+                min="1.00"
+                max="50000.00"
+                required
+                aria-required="true"
+              />
+            </div>
+          </div>
+
+          <div class="form-group" style="max-width:200px;">
+            <label class="form-label" for="currency">Moneda</label>
+            <select
+              id="currency"
+              data-testid="currency-select"
+              class="form-control"
+              aria-label="Moneda de la transferencia"
+            >
+              <option value="DOP">DOP — Peso Dominicano</option>
+              <option value="USD">USD — Dólar Americano</option>
+            </select>
+          </div>
+
+          <button
+            id="submit-transfer"
+            data-testid="submit-transfer-button"
+            type="submit"
+            class="btn btn--primary"
+            aria-label="Enviar transferencia"
+          >
+            Enviar transferencia
+          </button>
+
+        </form>
+      </section>
+
+      <div class="divider"></div>
+
+      <!-- Historial -->
+      <section class="history-section" aria-label="Historial de transferencias">
+        <h2 class="section-title">Historial reciente</h2>
+
+        <div
+          id="transfers-history"
+          data-testid="transfers-history"
+          class="history-table-wrapper"
+        >
+          <div class="empty-state">
+            <div class="empty-state__icon" aria-hidden="true">📋</div>
+            <p>No hay transferencias recientes</p>
+          </div>
+        </div>
+
+      </section>
+    </div>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

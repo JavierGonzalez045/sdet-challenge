@@ -1,0 +1,57 @@
+# Documentación interna (permanece solo en local)
+docs/
+guide/
+.cursorrules
+
+# Entorno virtual
+.venv/
+venv/
+env/
+
+# Cache y artefactos de Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# Base de datos SQLite (incluye -wal y -shm)
+*.db*
+data/
+
+# Secretos de entorno
+.env
+.env.local
+.env.*.local
+
+# Reportes generados (se conserva .gitkeep)
+reports/*
+!reports/.gitkeep
+
+# IDE y sistema
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Playwright (Python)
+playwright/.auth/
+test-results/
+
+# Playwright E2E (TypeScript — carpeta e2e/)
+e2e/node_modules/
+e2e/dist/
+e2e/test-results/
+e2e/playwright-report/
+e2e/blob-report/
+e2e/.env
+e2e/.env.local
+
+# Notebooks locales (estudio / ensayo; no forman parte del entregable)
+*.ipynb
+
+# Logs
+*.log

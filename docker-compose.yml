@@ -1,0 +1,102 @@
+# Orquestación local del SUT y suites QA (Reto 4).
+# Interfaz pública: python scripts/docker_qa.py <prepare|sut|run|status|down>
+# SQLite: volumen nombrado sqlite_data (evita bloqueos WAL en macOS/VirtioFS).
+# Reportes: bind mount ./reports:/app/reports hacia el host.
+
+name: sdet-challenge
+
+x-app-image: &app_image
+  image: sdet-challenge:latest
+  build:
+    context: .
+    dockerfile: Dockerfile
+
+x-shared-env: &shared_env
+  DATABASE_PATH: /app/data/sdet_challenge.db
+  JWT_SECRET_KEY: ${JWT_SECRET_KEY:-docker-local-dev-secret-change-me-before-ci-use-32}
+  JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-60}
+  JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+  TRANSFER_MIN_AMOUNT: ${TRANSFER_MIN_AMOUNT:-1.00}
+  TRANSFER_MAX_AMOUNT: ${TRANSFER_MAX_AMOUNT:-50000.00}
+  TRANSFER_FEE_RATE: ${TRANSFER_FEE_RATE:-0.0015}
+  SLO_P95_LATENCY_MS: ${SLO_P95_LATENCY_MS:-500}
+  SLO_MAX_ERROR_RATE_PCT: ${SLO_MAX_ERROR_RATE_PCT:-1}
+  SLO_MIN_AI_ACCURACY: ${SLO_MIN_AI_ACCURACY:-0.85}
+  SLO_MAX_AI_LATENCY_MS: ${SLO_MAX_AI_LATENCY_MS:-200}
+
+x-shared-volumes: &shared_volumes
+  - sqlite_data:/app/data
+  - ./reports:/app/reports
+
+x-suite-common: &suite_common
+  <<: *app_image
+  working_dir: /app
+  volumes: *shared_volumes
+  depends_on:
+    sut:
+      condition: service_healthy
+  environment:
+    <<: *shared_env
+    BASE_URL: http://sut:8000
+    TARGET_HOST: http://sut:8000
+    LOAD_PROFILE: ${LOAD_PROFILE:-smoke}
+    PLAYWRIGHT_REUSE_SUT: "1"
+
+services:
+  sut:
+    <<: *app_image
+    container_name: sdet-challenge-sut
+    ports:
+      - "${SUT_HOST_PORT:-8000}:8000"
+    environment:
+      <<: *shared_env
+      BASE_URL: http://127.0.0.1:8000
+      TARGET_HOST: http://127.0.0.1:8000
+    volumes: *shared_volumes
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 15s
+    restart: "no"
+
+  playwright:
+    <<: *suite_common
+    profiles: ["playwright"]
+    working_dir: /app/e2e
+    ipc: host
+    init: true
+    command: ["npm", "test"]
+
+  locust:
+    <<: *suite_common
+    profiles: ["locust"]
+    command: ["python", "performance/run_load_test.py"]
+
+  harness:
+    <<: *suite_common
+    profiles: ["harness"]
+    command: ["python", "scripts/run_harness_suite.py"]
+
+  mcp:
+    <<: *suite_common
+    profiles: ["mcp"]
+    command: ["python", "-m", "pytest", "tests/mcp", "-q"]
+
+  qa-all:
+    <<: *suite_common
+    profiles: ["qa-all"]
+    ipc: host
+    init: true
+    command: ["python", "scripts/run_qa_all.py"]
+
+volumes:
+  sqlite_data:
+    name: sdet-challenge-sqlite-data
