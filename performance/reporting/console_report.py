@@ -3,6 +3,7 @@
 from __future__ import annotations
 import os
 import re
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -23,7 +24,16 @@ _PERCENTILES = (0.50, 0.95, 0.99)
 _REPORT_WIDTH = 100
 _NAME_WIDTH = 38
 _VERDICT_PATH = Path(__file__).resolve().parents[2] / "reports" / "locust-verdict.md"
-_OPEN_HTML_CMD = "open reports/locust-report.html"
+_HTML_REPORT = "reports/locust-report.html"
+
+
+def open_html_command() -> str:
+    """Comando nativo para abrir el HTML: open (macOS), xdg-open (Linux), start (Windows)."""
+    if sys.platform == "darwin":
+        return f"open {_HTML_REPORT}"
+    if sys.platform == "win32":
+        return f"start {_HTML_REPORT}"
+    return f"xdg-open {_HTML_REPORT}"
 
 
 def _console_environ() -> dict[str, str]:
@@ -444,7 +454,7 @@ def _verdict_markdown(
         "",
         "## Abrir el HTML",
         "```bash",
-        _OPEN_HTML_CMD,
+        open_html_command(),
         "```",
         "",
     ]
@@ -480,7 +490,7 @@ def _verdict_table(summary: dict[str, Any], profile: WorkloadProfile) -> Table:
             ("error rate", f"{summary.get('error_rate_pct')} %"),
             ("integrity", "ok" if summary.get("integrity_ok") else "FAILED"),
             ("veredicto", "reports/locust-verdict.md"),
-            ("abrir HTML", _OPEN_HTML_CMD),
+            ("abrir HTML", open_html_command()),
         ],
         border="green" if ok else "red",
     )
@@ -494,6 +504,7 @@ def print_final_report(environment: Environment, summary: dict[str, Any]) -> Non
     _write_verdict(summary, settings, profile)
     stats = environment.stats
     ok = bool(summary.get("ok"))
+    open_cmd = open_html_command()
 
     _console.print()
     _console.print(_stats_table(stats, current=False, title="Summary"))
@@ -507,4 +518,4 @@ def print_final_report(environment: Environment, summary: dict[str, Any]) -> Non
             style="dim",
         )
     )
-    _console.print(Text(f"Ver HTML: {_OPEN_HTML_CMD}", style="bold cyan"))
+    _console.print(Text(f"Ver HTML: {open_cmd}", style="bold cyan"))

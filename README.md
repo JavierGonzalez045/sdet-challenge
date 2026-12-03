@@ -356,11 +356,13 @@ saldos negativos, `0` débitos duplicados por `Idempotency-Key` y cuadre contabl
 | Auditoría financiera SQLite | `reports/locust-integrity.json` |
 | Veredicto legible Reto 3    | `reports/locust-verdict.md`     |
 
-Abrir el HTML de la última corrida (macOS):
+Abrir el HTML de la última corrida:
 
-```bash
-open reports/locust-report.html
-```
+| SO                         | Comando                            |
+| -------------------------- | ---------------------------------- |
+| macOS                      | `open reports/locust-report.html`  |
+| Windows (CMD)              | `start reports/locust-report.html` |
+| Linux                      | `xdg-open reports/locust-report.html` |
 
 Verificación financiera independiente sobre SQLite (retorna exit code `1` ante anomalías):
 
