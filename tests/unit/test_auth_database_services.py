@@ -1,8 +1,10 @@
 """Pruebas unitarias de auth, database, services y classifier."""
 
 from __future__ import annotations
+import ctypes
 import os
 import sqlite3
+import sys
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
@@ -208,7 +210,16 @@ def test_classifier_layers() -> None:
 
 
 def _open_fds() -> int:
-    """Cuenta los descriptores abiertos del proceso."""
+    """Cuenta descriptores (Unix) o handles (Windows) del proceso actual."""
+    if sys.platform == "win32":
+        count = ctypes.c_ulong()
+        ok = ctypes.windll.kernel32.GetProcessHandleCount(  # type: ignore[attr-defined]
+            ctypes.windll.kernel32.GetCurrentProcess(),  # type: ignore[attr-defined]
+            ctypes.byref(count),
+        )
+        if not ok:
+            raise OSError("GetProcessHandleCount falló")
+        return int(count.value)
     return len(os.listdir("/dev/fd"))
 
 
