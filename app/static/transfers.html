@@ -4,19 +4,24 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="data:," />
-  <title>Transferencias — Portal de Transferencias</title>
+  <title>Mis productos — Banco Cedro</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
-<body>
+<body class="page-portal">
 
-  <!-- Topbar -->
   <header class="topbar" role="banner">
-    <a href="/transfers" class="topbar__brand" aria-label="Portal de transferencias">
-      <div class="topbar__logo" aria-hidden="true">M</div>
-      <span class="topbar__name">Móvil <span>Bank</span></span>
+    <a href="/transfers" class="topbar__brand" aria-label="Banco Cedro, ir a mis productos">
+      <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
+        <rect width="48" height="48" rx="14" fill="#14342C"/>
+        <polygon points="24,7 31.5,16.5 16.5,16.5" fill="#F2C14E"/>
+        <polygon points="24,13 34.5,25 13.5,25" fill="#F2C14E"/>
+        <polygon points="24,19.5 37,33 11,33" fill="#F2C14E"/>
+        <rect x="21.5" y="32" width="5" height="8" rx="1.2" fill="#F2C14E"/>
+      </svg>
+      <span class="topbar__name">Banco Cedro</span>
     </a>
     <div class="topbar__actions">
       <span class="topbar__user" id="topbar-username" aria-label="Usuario autenticado" data-testid="topbar-username"></span>
@@ -24,6 +29,7 @@
         id="logout-button"
         data-testid="logout-button"
         class="btn btn--ghost"
+        type="button"
         aria-label="Cerrar sesión"
       >
         Cerrar sesión
@@ -31,156 +37,155 @@
     </div>
   </header>
 
-  <!-- Contenido principal -->
-  <main class="page-wrapper" role="main">
-    <div class="card card--transfers" role="region" aria-label="Portal de transferencias">
+  <main class="portal" role="main">
 
-      <!-- Alerta éxito -->
+    <header class="portal__intro">
+      <p class="eyebrow">Banca en línea</p>
+      <h1 class="portal__title" id="portal-greeting">Mis productos</h1>
+      <p class="portal__lead">Elige una cuenta para ver el saldo, el movimiento y transferir.</p>
+    </header>
+
+    <section aria-label="Productos del cliente">
+      <div id="product-list" class="product-grid" data-testid="product-list">
+        <p class="product-grid__empty">Cargando tus productos…</p>
+      </div>
+    </section>
+
+    <section class="panel detail" data-testid="balance-section" aria-label="Detalle de la cuenta seleccionada">
+      <div>
+        <p class="eyebrow">Saldo disponible</p>
+        <p class="detail__amount">
+          <span id="balance-display" data-testid="balance-display" aria-label="Balance disponible">—</span>
+          <span id="balance-currency" data-testid="balance-currency" class="detail__currency"></span>
+        </p>
+        <p class="detail__meta">
+          <span id="selected-product-name">Cuenta</span>
+          <span aria-hidden="true">·</span>
+          <span id="balance-account-id" data-testid="balance-account-id"></span>
+        </p>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Nueva transferencia">
+      <h2 class="section-title">Transferir</h2>
+      <p class="section-lead">La cuenta origen es una de tus cuentas. La destino es la cuenta que recibe el dinero.</p>
+
       <div
         id="success-toast"
         data-testid="success-toast"
-        class="alert alert--success"
+        class="notice notice--success"
         role="status"
         aria-live="polite"
         aria-atomic="true"
       >
-        <span class="alert__icon" aria-hidden="true">✅</span>
-        <span id="success-msg">Transferencia realizada con éxito.</span>
+        <p class="notice__title">Transferencia realizada</p>
+        <p class="notice__text" id="success-msg" data-alert-message>La transferencia se completó.</p>
       </div>
 
-      <!-- Alerta error -->
       <div
         id="error-toast"
         data-testid="error-toast"
-        class="alert alert--error"
+        class="notice notice--error"
         role="alert"
         aria-live="assertive"
         aria-atomic="true"
       >
-        <span class="alert__icon" aria-hidden="true">⚠️</span>
-        <span id="error-msg">Ha ocurrido un error al procesar la transferencia.</span>
+        <p class="notice__title">No se pudo transferir</p>
+        <p class="notice__text" id="error-msg" data-alert-message>Revisa los datos e inténtalo de nuevo.</p>
       </div>
 
-      <!-- Sección saldo -->
-      <section aria-label="Balance disponible">
-        <div class="balance-section" data-testid="balance-section">
-          <div>
-            <p class="balance-section__label">Balance disponible</p>
-            <p>
-              <span
-                id="balance-display"
-                data-testid="balance-display"
-                aria-label="Balance disponible"
-              >—</span>
-              <span
-                id="balance-currency"
-                data-testid="balance-currency"
-                class="balance-section__currency"
-              ></span>
-            </p>
-            <p
-              id="balance-account-id"
-              data-testid="balance-account-id"
-              class="balance-section__account-id"
-            ></p>
-          </div>
-          <div style="text-align:right;">
-            <p class="balance-section__label">Cuenta origen</p>
-            <select
-              id="from-account"
-              data-testid="from-account-select"
-              class="form-control"
-              style="background:#fff;color:#1A1A2E;min-width:140px;"
-              aria-label="Cuenta de origen"
-            >
-              <option value="">Cargando...</option>
-            </select>
-          </div>
+      <form id="transfer-form" class="transfer-form" novalidate aria-label="Formulario de transferencia">
+
+        <div class="form-group">
+          <label class="form-label" for="from-account">Cuenta origen</label>
+          <select
+            id="from-account"
+            data-testid="from-account-select"
+            class="form-control"
+            aria-label="Cuenta de origen"
+            aria-describedby="from-account-error"
+          >
+            <option value="">Cargando cuentas…</option>
+          </select>
+          <p id="from-account-error" class="field-error" data-testid="from-account-error" hidden></p>
         </div>
-      </section>
 
-      <!-- Formulario transferencia -->
-      <section aria-label="Nueva transferencia">
-        <h2 class="section-title">Nueva transferencia</h2>
+        <div class="form-group">
+          <label class="form-label" for="to-account">Cuenta destino</label>
+          <input
+            id="to-account"
+            data-testid="to-account-input"
+            type="text"
+            class="form-control"
+            placeholder="Número de cuenta, ej. DO-2002"
+            autocomplete="off"
+            required
+            aria-required="true"
+            aria-describedby="to-account-error"
+          />
+          <p class="field-hint">Cuenta de otro cliente. No se puede transferir a la misma cuenta.</p>
+          <p id="to-account-error" class="field-error" data-testid="to-account-error" hidden></p>
+        </div>
 
-        <form id="transfer-form" novalidate aria-label="Formulario de transferencia">
-
-          <div class="form-row">
-            <div class="form-group">
-              <label class="form-label" for="to-account">Cuenta destino</label>
-              <input
-                id="to-account"
-                data-testid="to-account-input"
-                type="text"
-                class="form-control"
-                placeholder="ej. DO-2002"
-                required
-                aria-required="true"
-              />
-            </div>
-
-            <div class="form-group">
-              <label class="form-label" for="amount">Monto</label>
-              <input
-                id="amount"
-                data-testid="amount-input"
-                type="number"
-                class="form-control"
-                placeholder="0.00"
-                step="0.01"
-                min="1.00"
-                max="50000.00"
-                required
-                aria-required="true"
-              />
-            </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="amount">Monto</label>
+            <input
+              id="amount"
+              data-testid="amount-input"
+              type="text"
+              inputmode="decimal"
+              class="form-control"
+              placeholder="0.00"
+              required
+              aria-required="true"
+              aria-describedby="amount-error"
+            />
+            <p id="amount-error" class="field-error" data-testid="amount-error" hidden></p>
           </div>
 
-          <div class="form-group" style="max-width:200px;">
+          <div class="form-group">
             <label class="form-label" for="currency">Moneda</label>
             <select
               id="currency"
               data-testid="currency-select"
               class="form-control"
               aria-label="Moneda de la transferencia"
+              aria-describedby="currency-error"
             >
-              <option value="DOP">DOP — Peso Dominicano</option>
-              <option value="USD">USD — Dólar Americano</option>
+              <option value="DOP">DOP — Peso dominicano</option>
+              <option value="USD">USD — Dólar estadounidense</option>
             </select>
-          </div>
-
-          <button
-            id="submit-transfer"
-            data-testid="submit-transfer-button"
-            type="submit"
-            class="btn btn--primary"
-            aria-label="Enviar transferencia"
-          >
-            Enviar transferencia
-          </button>
-
-        </form>
-      </section>
-
-      <div class="divider"></div>
-
-      <!-- Historial -->
-      <section class="history-section" aria-label="Historial de transferencias">
-        <h2 class="section-title">Historial reciente</h2>
-
-        <div
-          id="transfers-history"
-          data-testid="transfers-history"
-          class="history-table-wrapper"
-        >
-          <div class="empty-state">
-            <div class="empty-state__icon" aria-hidden="true">📋</div>
-            <p>No hay transferencias recientes</p>
+            <p id="currency-error" class="field-error" data-testid="currency-error" hidden></p>
           </div>
         </div>
 
-      </section>
-    </div>
+        <button
+          id="submit-transfer"
+          data-testid="submit-transfer-button"
+          type="submit"
+          class="btn btn--primary"
+          aria-label="Enviar transferencia"
+        >
+          Transferir
+        </button>
+
+      </form>
+    </section>
+
+    <section class="panel history-section" aria-label="Historial de transferencias">
+      <h2 class="section-title">Movimientos recientes</h2>
+      <div
+        id="transfers-history"
+        data-testid="transfers-history"
+        class="history-table-wrapper"
+      >
+        <div class="empty-state">
+          <p>No hay movimientos recientes en esta cuenta.</p>
+        </div>
+      </div>
+    </section>
+
   </main>
 
   <script src="/static/app.js"></script>

@@ -4,60 +4,57 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="data:," />
-  <title>Iniciar sesión — Portal de Transferencias</title>
+  <title>Iniciar sesión — Banco Cedro</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
-<body>
+<body class="page-login">
 
-  <!-- Topbar -->
-  <header class="topbar" role="banner">
-    <a href="/login" class="topbar__brand" aria-label="Ir al inicio">
-      <div class="topbar__logo" aria-hidden="true">M</div>
-      <span class="topbar__name">Móvil <span>Bank</span></span>
-    </a>
-  </header>
+  <main class="login-shell" role="main">
+    <section class="login-card" aria-label="Formulario de inicio de sesión">
 
-  <!-- Contenido principal -->
-  <main class="page-wrapper" role="main">
-    <div class="card card--login" role="region" aria-label="Formulario de inicio de sesión">
-
-      <div class="login-header">
-        <div class="login-header__logo" aria-hidden="true">M</div>
-        <h1 class="login-header__title">Móvil <span>Bank</span></h1>
-        <p class="login-header__subtitle">Ingresa a tu cuenta</p>
+      <div class="brand-lockup">
+        <svg class="brand-mark brand-mark--lg" viewBox="0 0 48 48" aria-hidden="true">
+          <rect width="48" height="48" rx="14" fill="#14342C"/>
+          <polygon points="24,7 31.5,16.5 16.5,16.5" fill="#F2C14E"/>
+          <polygon points="24,13 34.5,25 13.5,25" fill="#F2C14E"/>
+          <polygon points="24,19.5 37,33 11,33" fill="#F2C14E"/>
+          <rect x="21.5" y="32" width="5" height="8" rx="1.2" fill="#F2C14E"/>
+        </svg>
+        <h1 class="brand-lockup__name">Banco Cedro</h1>
+        <p class="brand-lockup__tag">Banca en línea</p>
       </div>
 
-      <!-- Alerta de error -->
       <div
         id="login-error"
         data-testid="login-error"
-        class="alert alert--error"
+        class="notice notice--error"
         role="alert"
         aria-live="assertive"
         aria-atomic="true"
       >
-        <span class="alert__icon" aria-hidden="true">⚠️</span>
-        <span id="login-error-msg">Credenciales inválidas. Verifica tu usuario y contraseña.</span>
+        <p class="notice__title">No se pudo iniciar sesión</p>
+        <p class="notice__text" data-alert-message>Revisa tu usuario y contraseña.</p>
       </div>
 
-      <!-- Formulario -->
       <form id="login-form" novalidate aria-label="Formulario de autenticación">
 
         <div class="form-group">
-          <label class="form-label" for="username">Nombre de usuario</label>
+          <label class="form-label" for="username">Usuario</label>
           <input
             id="username"
             data-testid="username-input"
             type="text"
             class="form-control"
-            placeholder="ej. alice"
+            placeholder="Tu usuario"
             autocomplete="username"
             required
             aria-required="true"
+            aria-describedby="username-error"
           />
+          <p id="username-error" class="field-error" data-testid="username-error" hidden></p>
         </div>
 
         <div class="form-group">
@@ -67,11 +64,13 @@
             data-testid="password-input"
             type="password"
             class="form-control"
-            placeholder="••••••••"
+            placeholder="Tu contraseña"
             autocomplete="current-password"
             required
             aria-required="true"
+            aria-describedby="password-error"
           />
+          <p id="password-error" class="field-error" data-testid="password-error" hidden></p>
         </div>
 
         <button
@@ -86,7 +85,7 @@
 
       </form>
 
-    </div>
+    </section>
   </main>
 
   <script src="/static/app.js"></script>
