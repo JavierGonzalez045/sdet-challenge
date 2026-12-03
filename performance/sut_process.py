@@ -109,10 +109,15 @@ def _wait_healthy(target_host: str, handle: SutHandle) -> bool:
     return sut_is_healthy(target_host)
 
 
+def _taskkill_argv(pid: int) -> list[str]:
+    """Argumentos de taskkill para cerrar el proceso y su árbol."""
+    return ["taskkill", "/PID", str(pid), "/T", "/F"]
+
+
 def _taskkill_tree(pid: int) -> None:
     """Mata el proceso y su árbol en Windows (`os.killpg` no existe ahí)."""
     subprocess.run(  # noqa: S603
-        ["taskkill", "/PID", str(pid), "/T", "/F"],
+        _taskkill_argv(pid),
         shell=False,
         capture_output=True,
         check=False,

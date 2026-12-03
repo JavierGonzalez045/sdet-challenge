@@ -13,7 +13,7 @@ def test_signal_process_group_usa_killpg_en_unix() -> None:
     """En macOS/Linux la parada suave va al process group."""
     with (
         patch("performance.sut_process.sys.platform", "linux"),
-        patch("performance.sut_process.os.killpg") as killpg,
+        patch("performance.sut_process.os.killpg", create=True) as killpg,
     ):
         signal_process_group(4242, signal.SIGINT)
     killpg.assert_called_once_with(4242, signal.SIGINT)
