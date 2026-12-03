@@ -48,7 +48,7 @@ sdet-challenge/
 │   ├── tasks/             # Acciones HTTP con pesos dinámicos
 │   ├── data/              # Aprovisionamiento de cuentas y snapshot de apertura
 │   └── reporting/         # SLO gate + consola estilo k6
-├── scripts/               # ai_harness_gate.py + docker_qa.py
+├── scripts/               # setup_venv (.sh/.cmd + .py), ai_harness_gate.py, docker_qa.py
 ├── mcp_server/            # FastMCP (Tools + Resources) + mcp.example.json
 ├── oci/build_spec.yaml    # Reto 4: pipeline OCI DevOps (6 etapas)
 ├── Dockerfile             # Reto 4: imagen sdet-challenge
@@ -84,33 +84,34 @@ sdet-challenge/
 # 1. Clonar el repositorio
 git clone https://github.com/JavierGonzalez045/sdet-challenge.git sdet-challenge
 cd sdet-challenge
+```
 
-# 2. Entorno Python (detecta SO, elige Python >=3.12, crea .venv e instala el proyecto)
-python3 scripts/setup_venv.py          # macOS / Linux
-# py -3 scripts/setup_venv.py          # Windows (Python Launcher)
+**2. Entorno Python** — un launcher por SO (misma lógica; elige el binario por ti):
 
-# 3. Activar el entorno (el script te imprime el comando exacto)
-source .venv/bin/activate              # macOS / Linux
-# .\.venv\Scripts\Activate.ps1         # Windows PowerShell
+| SO | Setup | Activar después |
+| -- | ----- | --------------- |
+| macOS / Linux | `sh scripts/setup_venv.sh` | `source .venv/bin/activate` |
+| Windows (CMD / PowerShell) | `scripts\setup_venv.cmd` | `.\.venv\Scripts\Activate.ps1` |
 
-# 4. Suite Playwright TypeScript (Reto 2)
+```bash
+# 3. Suite Playwright TypeScript (Reto 2) — con el venv ya activo
 cd e2e
 npm install
 npx playwright install chromium
 cd ..
 ```
 
-> **`scripts/setup_venv.py`:** un solo archivo para macOS, Linux y Windows. Detecta el SO, busca el
-> Python `>=3.12` más reciente (aunque en tu Mac solo exista `python3` 3.9 del sistema), intenta
-> instalarlo con Homebrew / winget / apt si falta, crea `.venv` y ejecuta `pip install -e .`.
-> La activación (`source` / `Activate.ps1`) debe hacerse en tu terminal después del script: un proceso
-> hijo no puede activar el entorno de la shell padre.
+> **Diseño deliberado (no es un políglota):** Windows no trae `sh` nativo y macOS/Linux no
+> ejecutan `.cmd` nativo. Por eso hay dos launchers finos (`.sh` / `.cmd`) y **un solo motor**
+> cross-platform: `scripts/setup_venv.py`. Ambos launchers buscan `python3` / `python` / `py`,
+> instalan Python `>=3.12` si falta (brew / MacPorts / apt o winget) y delegan en el `.py` para
+> crear `.venv` + `pip install -e .`. La activación va en tu terminal: un hijo no puede activar
+> la shell padre.
 >
 > **Variables de entorno:** el proyecto carga `.env` si existe o usa `.env.example` como fallback.
-> Para personalizar valores: `cp .env.example .env` (Windows: `copy .env.example .env`).
+> Para personalizar: `cp .env.example .env` (Windows: `copy .env.example .env`).
 
-Con estos pasos el entorno queda listo para levantar el SUT y ejecutar todas las suites.
-Los comandos de las secciones siguientes asumen que el entorno virtual ya está activo.
+Con estos pasos el entorno queda listo. Las secciones siguientes asumen el venv activo.
 
 ---
 
