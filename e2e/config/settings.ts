@@ -22,6 +22,20 @@ export type E2ESettings = {
 const REPO_ROOT = path.resolve(__dirname, "../..");
 
 /**
+ * Intérprete del `.venv` que crea el setup.
+ * En Windows es `Scripts/python.exe`; en macOS y Linux, `bin/python`.
+ *
+ * @returns Ruta absoluta al ejecutable de Python del entorno virtual.
+ */
+export function venvPythonPath(): string {
+  const relative =
+    process.platform === "win32"
+      ? path.join(".venv", "Scripts", "python.exe")
+      : path.join(".venv", "bin", "python");
+  return path.resolve(REPO_ROOT, relative);
+}
+
+/**
  * Resuelve una ruta relativa al root del repositorio (no a `e2e/`).
  *
  * @param relativeOrAbsolute - Ruta leída del entorno.

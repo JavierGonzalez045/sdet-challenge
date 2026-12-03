@@ -1,6 +1,7 @@
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 import dotenv from "dotenv";
+import { venvPythonPath } from "./config/settings";
 
 /**
  * Configuración de Playwright para la suite E2E/API del Portal de Transferencias.
@@ -22,7 +23,7 @@ const BASE_URL = (process.env["BASE_URL"] ?? "http://localhost:8000").replace(
 );
 const SUT_PORT = new URL(BASE_URL).port || "8000";
 const REPO_ROOT = path.resolve(__dirname, "..");
-const PYTHON = path.resolve(REPO_ROOT, ".venv/bin/python");
+const PYTHON = venvPythonPath();
 
 export default defineConfig({
   testDir: "./tests",
@@ -66,7 +67,7 @@ export default defineConfig({
     ? {}
     : {
         webServer: {
-          command: `${PYTHON} -m app --host 127.0.0.1 --port ${SUT_PORT} --no-browser`,
+          command: `"${PYTHON}" -m app --host 127.0.0.1 --port ${SUT_PORT} --no-browser`,
           cwd: REPO_ROOT,
           url: `${BASE_URL}/health`,
           reuseExistingServer: false,
