@@ -48,7 +48,7 @@ sdet-challenge/
 │   ├── tasks/             # Acciones HTTP con pesos dinámicos
 │   ├── data/              # Aprovisionamiento de cuentas y snapshot de apertura
 │   └── reporting/         # SLO gate + consola estilo k6
-├── scripts/               # setup_venv (.sh/.cmd/.ps1 + .py), ai_harness_gate, docker_qa
+├── scripts/               # setup_venv (.sh/.cmd + .py), ai_harness_gate, docker_qa
 ├── mcp_server/            # FastMCP (Tools + Resources) + mcp.example.json
 ├── oci/build_spec.yaml    # Reto 4: pipeline OCI DevOps (6 etapas)
 ├── Dockerfile             # Reto 4: imagen sdet-challenge
@@ -87,24 +87,22 @@ cd sdet-challenge
 ```
 
 **2. Setup completo** (Python + `.venv` + `pip install -e .` + `e2e` npm + Chromium).
-El launcher elige el binario de Python y **activa el venv al terminar** si lo invocas así:
+Elige el binario de Python por ti y **activa el venv al terminar**:
 
-| SO | Comando (activa el venv al final) |
-| -- | --------------------------------- |
-| macOS / Linux (zsh/bash) | `source scripts/setup_venv.sh` |
-| Windows CMD | `scripts\setup_venv.cmd` |
-| Windows PowerShell | `. .\scripts\setup_venv.ps1` |
+| SO | Comando |
+| -- | ------- |
+| macOS / Linux | `source scripts/setup_venv.sh` |
+| Windows (CMD o PowerShell) | `scripts\setup_venv.cmd` |
 
-> Un proceso hijo **no puede** activar la shell padre. Por eso en macOS/Linux se usa
-> `source` (o `.`) y en PowerShell el dot-source (`. .\…`). En CMD, `setup_venv.cmd`
-> activa la sesión actual con `call activate.bat`.
+> En macOS/Linux hay que usar `source` (no `sh …`): solo así el venv queda activo en tu
+> terminal. En Windows, `scripts\setup_venv.cmd` vale igual desde CMD o PowerShell y activa
+> con `call activate.bat`.
 >
-> El motor único es `scripts/setup_venv.py`. Los launchers solo lo arrancan y activan.
-> Logs con prefijo `[setup]` (`▸` paso, `✓` ok, `!` aviso, `✗` error). Detalle de pip/npm:
-> `SETUP_VERBOSE=1 source scripts/setup_venv.sh`.
+> Motor único: `scripts/setup_venv.py`. Launchers: `.sh` (Unix) y `.cmd` (Windows).
+> Logs `[setup]` (`▸` `✓` `!` `✗`). Detalle pip/npm: `SETUP_VERBOSE=1 source scripts/setup_venv.sh`.
 >
-> **Variables de entorno:** carga `.env` si existe o `.env.example` como fallback.
-> Para personalizar: `cp .env.example .env` (Windows: `copy .env.example .env`).
+> **Variables de entorno:** carga `.env` o `.env.example`. Personalizar:
+> `cp .env.example .env` (Windows: `copy .env.example .env`).
 
 Con el setup listo y el venv activo, ya puedes levantar el SUT o correr las suites.
 

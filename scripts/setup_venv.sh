@@ -4,16 +4,34 @@
 #   source scripts/setup_venv.sh
 # Alternativa (no activa la shell padre):
 #   sh scripts/setup_venv.sh
-set -eu
 
-ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
-ENGINE="$ROOT/scripts/setup_venv.py"
+# No usamos `set -e` aquí: el script se puede sourcer y un fallo parcial
+# no debe tumbar la shell interactiva del usuario.
 
 log() { printf '%s\n' "[setup] · $*"; }
 ok() { printf '%s\n' "[setup] ✓ $*"; }
 err() { printf '%s\n' "[setup] ✗ $*" >&2; }
 
-# Detecta si el script fue sourced (bash/zsh) para poder activar el venv.
+# Ruta absoluta del propio script (válida con source en zsh/bash y con sh).
+_script_path() {
+  if [ -n "${ZSH_VERSION:-}" ]; then
+    # zsh: %x = archivo actual al hacer source (no uses $0)
+    # shellcheck disable=SC2296
+    printf '%s\n' "${(%):-%x}"
+    return 0
+  fi
+  if [ -n "${BASH_VERSION:-}" ] && [ -n "${BASH_SOURCE[0]:-}" ]; then
+    printf '%s\n' "${BASH_SOURCE[0]}"
+    return 0
+  fi
+  printf '%s\n' "$0"
+}
+
+_SCRIPT="$(_script_path)"
+_SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$_SCRIPT")" && pwd -P)"
+ROOT="$(CDPATH= cd -- "$_SCRIPT_DIR/.." && pwd -P)"
+ENGINE="$ROOT/scripts/setup_venv.py"
+
 is_sourced() {
   if [ -n "${ZSH_VERSION:-}" ]; then
     case ${ZSH_EVAL_CONTEXT:-} in *:file:*) return 0 ;; esac
@@ -91,9 +109,10 @@ install_python() {
 
 run_engine() {
   bootstrap="$1"
-  export SETUP_ACTIVATE=0
   if is_sourced; then
     export SETUP_ACTIVATE=1
+  else
+    export SETUP_ACTIVATE=0
   fi
   if [ "$bootstrap" = py ]; then
     py -3 "$ENGINE"
@@ -110,7 +129,7 @@ activate_venv() {
     ok "venv activo ($(command -v python))"
     return 0
   fi
-  err "No se encontró .venv/bin/activate"
+  err "No se encontró $ROOT/.venv/bin/activate"
   return 1
 }
 
@@ -123,15 +142,16 @@ finish() {
     activate_venv
     return $?
   fi
-  log "Para activar el venv en esta terminal: source scripts/setup_venv.sh"
-  log "O manualmente: source .venv/bin/activate"
+  log "Para activar el venv: source scripts/setup_venv.sh"
+  log "O: source .venv/bin/activate"
   return 0
 }
 
-[ -f "$ENGINE" ] || {
-  err "No se encontró $ENGINE"
+if [ ! -f "$ENGINE" ]; then
+  err "No se encontró el motor: $ENGINE"
+  err "Script resuelto como: $_SCRIPT"
   return 1 2>/dev/null || exit 1
-}
+fi
 
 BOOTSTRAP="$(find_bootstrap_python || true)"
 if [ -z "${BOOTSTRAP:-}" ]; then
@@ -139,15 +159,14 @@ if [ -z "${BOOTSTRAP:-}" ]; then
     return 1 2>/dev/null || exit 1
   }
   BOOTSTRAP="$(find_bootstrap_python || true)"
-  [ -n "${BOOTSTRAP:-}" ] || {
+  if [ -z "${BOOTSTRAP:-}" ]; then
     err "Python instalado, pero no visible en PATH. Reabre la terminal."
     return 1 2>/dev/null || exit 1
-  }
+  fi
 fi
 
 run_engine "$BOOTSTRAP"
 STATUS=$?
 finish "$STATUS"
 STATUS=$?
-# Si fue sourced, return; si fue ejecutado, exit.
 return "$STATUS" 2>/dev/null || exit "$STATUS"
