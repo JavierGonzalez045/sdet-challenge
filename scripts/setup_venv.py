@@ -411,7 +411,33 @@ def install_project(family: str) -> int:
     return code
 
 
-def install_e2e() -> int:
+def _install_playwright_chromium(npm: str) -> int:
+    """Descarga Chromium de Playwright. En macOS no instala paquetes del sistema."""
+    code = _run(
+        [npm, "exec", "--", "playwright", "install", "chromium"],
+        cwd=E2E_DIR,
+        quiet=True,
+    )
+    if code != 0:
+        return _die("Falló `playwright install chromium`")
+    _log("ok", "Chromium de Playwright instalado")
+    return 0
+
+
+def _install_playwright_linux_deps(npm: str) -> int:
+    """Instala libnspr4 y el resto de librerías que Chromium exige en Ubuntu/WSL."""
+    _log("info", "Librerías de Chromium en Ubuntu (libnspr4, libnss3, …). Pide sudo.")
+    code = _run(
+        [npm, "exec", "--", "playwright", "install-deps", "chromium"],
+        cwd=E2E_DIR,
+    )
+    if code != 0:
+        return _die("Falló `playwright install-deps chromium`. Revisa el prompt de sudo.")
+    _log("ok", "Librerías de Chromium instaladas")
+    return 0
+
+
+def install_e2e(family: str) -> int:
     """Instala dependencias npm de e2e/ y Chromium de Playwright."""
     _log("step", "Suite Playwright (e2e/)")
     if not (E2E_DIR / "package.json").is_file():
@@ -425,15 +451,14 @@ def install_e2e() -> int:
             err=True,
         )
         return 0
-    code = _run([npm, "install"], cwd=E2E_DIR, quiet=True)
-    if code != 0:
+    if _run([npm, "install"], cwd=E2E_DIR, quiet=True) != 0:
         return _die("Falló `npm install` en e2e/")
     _log("ok", "node_modules listo")
-    code = _run([npm, "exec", "--", "playwright", "install", "chromium"], cwd=E2E_DIR, quiet=True)
-    if code != 0:
-        return _die("Falló `playwright install chromium`")
-    _log("ok", "Chromium de Playwright instalado")
-    return 0
+    if _install_playwright_chromium(npm) != 0:
+        return 1
+    if family != "linux":
+        return 0
+    return _install_playwright_linux_deps(npm)
 
 
 def activation_command(family: str) -> str:
@@ -497,7 +522,7 @@ def main() -> int:
         return _die("Falló la creación del entorno virtual (.venv).")
     if install_project(family) != 0:
         return _die("Falló `pip install -e .` dentro del venv.")
-    if install_e2e() != 0:
+    if install_e2e(family) != 0:
         return 1
 
     _write_activate_marker(family)
