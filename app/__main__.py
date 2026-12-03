@@ -11,6 +11,7 @@ import webbrowser
 import httpx
 import uvicorn
 from app.config import get_settings
+from app.server_guard import free_tcp_port
 
 _HEALTH_ATTEMPTS = 40
 _HEALTH_WAIT_SECONDS = 0.25
@@ -109,6 +110,7 @@ def main() -> None:
     host = args.host or settings.app_host
     port = args.port if args.port is not None else settings.app_port
     origin = _browser_origin(host, port)
+    free_tcp_port(port, _say)
     _print_startup(host, port, origin, args.reload, args.no_browser)
     if not args.no_browser:
         _open_browser_when_ready(origin)

@@ -152,6 +152,11 @@ python -m app --no-browser
 > `0.0.0.0` es la dirección de _bind_, no la URL del navegador. `python -m app`
 > abre solo `http://localhost:8000` (o `http://localhost:<APP_PORT>` si cambias el puerto).
 > La raíz redirige a `/login`.
+>
+> Antes de escuchar, el comando revisa el puerto (`APP_PORT` o `--port`) en todas
+> las interfaces. Si hay un Python o Uvicorn ahí —aunque sea el viejo de
+> `127.0.0.1`— lo detiene y arranca este proceso. La suite `e2e/` usa el mismo
+> comando, así que tampoco reutiliza un SUT que se quedó colgado.
 
 Al iniciar crea el esquema SQLite (WAL) y los datos seed.
 

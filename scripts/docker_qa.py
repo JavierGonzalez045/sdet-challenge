@@ -6,6 +6,7 @@ Invoca `docker` / `docker compose` con lista de argumentos (nunca shell=True).
 from __future__ import annotations
 import argparse
 import fnmatch
+import os
 import shutil
 import subprocess
 import sys
@@ -235,15 +236,30 @@ def cmd_prepare(args: argparse.Namespace) -> int:
     return code
 
 
+def _published_sut_port() -> int:
+    """Puerto del host que publica el servicio sut de Compose."""
+    raw = os.environ.get("SUT_HOST_PORT", "8000")
+    return int(raw) if raw.isdigit() else 8000
+
+
+def _free_published_sut_port() -> None:
+    """Cierra un SUT local de Python que esté ocupando el puerto publicado."""
+    from app.server_guard import free_tcp_port
+
+    free_tcp_port(_published_sut_port(), lambda message: print(message, flush=True))
+
+
 def cmd_sut(_: argparse.Namespace) -> int:
     """Levanta solo el SUT en primer plano (depuración)."""
     _ensure_host_reports_dir()
+    _free_published_sut_port()
     return _run(_compose("up", "--build", "sut"))
 
 
 def _ensure_sut_healthy() -> int:
     """Levanta sut en detached y espera el healthcheck."""
     _ensure_host_reports_dir()
+    _free_published_sut_port()
     return _run(_compose("up", "-d", "--build", "--wait", "sut"))
 
 

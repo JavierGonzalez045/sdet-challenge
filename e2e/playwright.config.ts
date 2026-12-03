@@ -20,6 +20,7 @@ const BASE_URL = (process.env["BASE_URL"] ?? "http://localhost:8000").replace(
   /\/$/,
   "",
 );
+const SUT_PORT = new URL(BASE_URL).port || "8000";
 const REPO_ROOT = path.resolve(__dirname, "..");
 const PYTHON = path.resolve(REPO_ROOT, ".venv/bin/python");
 
@@ -56,17 +57,19 @@ export default defineConfig({
   ],
 
   /*
-   * Arranque local del SUT vía .venv. En Docker Compose el servicio `sut` ya
-   * está healthy: fijar PLAYWRIGHT_REUSE_SUT=1 para no invocar webServer.
+   * Arranque local del SUT vía `python -m app`. Ese comando cierra antes
+   * cualquier Uvicorn que ya escuche el puerto, para no reutilizar código viejo.
+   * En Docker Compose el servicio `sut` ya está healthy: fijar
+   * PLAYWRIGHT_REUSE_SUT=1 para no invocar webServer.
    */
   ...(process.env["PLAYWRIGHT_REUSE_SUT"] === "1"
     ? {}
     : {
         webServer: {
-          command: `${PYTHON} -m uvicorn app.main:app --host 127.0.0.1 --port 8000`,
+          command: `${PYTHON} -m app --host 127.0.0.1 --port ${SUT_PORT} --no-browser`,
           cwd: REPO_ROOT,
           url: `${BASE_URL}/health`,
-          reuseExistingServer: !process.env["CI"],
+          reuseExistingServer: false,
           timeout: 60_000,
         },
       }),
