@@ -109,8 +109,27 @@ def _wait_healthy(target_host: str, handle: SutHandle) -> bool:
     return sut_is_healthy(target_host)
 
 
-def _signal_group(pid: int, sig: signal.Signals) -> None:
-    """Envía una señal al grupo del SUT hijo."""
+def _taskkill_tree(pid: int) -> None:
+    """Mata el proceso y su árbol en Windows (`os.killpg` no existe ahí)."""
+    subprocess.run(  # noqa: S603
+        ["taskkill", "/PID", str(pid), "/T", "/F"],
+        shell=False,
+        capture_output=True,
+        check=False,
+    )
+
+
+def signal_process_group(pid: int, sig: signal.Signals) -> None:
+    """Señal al process group del hijo. En Windows: CTRL_BREAK o taskkill."""
+    if sys.platform == "win32":
+        if sig == signal.SIGINT:
+            try:
+                os.kill(pid, signal.CTRL_BREAK_EVENT)
+                return
+            except OSError:
+                pass
+        _taskkill_tree(pid)
+        return
     try:
         os.killpg(pid, sig)
     except ProcessLookupError:
@@ -132,11 +151,11 @@ def stop_sut(handle: SutHandle | None) -> None:
         return
     proc = handle.proc
     if proc.poll() is None:
-        _signal_group(proc.pid, signal.SIGINT)
+        signal_process_group(proc.pid, signal.SIGINT)
         if not _wait_exit(proc, _STOP_GRACE_SECONDS):
-            _signal_group(proc.pid, signal.SIGTERM)
+            signal_process_group(proc.pid, signal.SIGTERM)
         if proc.poll() is None and not _wait_exit(proc, _TERM_GRACE_SECONDS):
-            _signal_group(proc.pid, signal.SIGKILL)
+            signal_process_group(proc.pid, signal.SIGKILL)
             proc.wait()
     if not handle.log_file.closed:
         handle.log_file.close()

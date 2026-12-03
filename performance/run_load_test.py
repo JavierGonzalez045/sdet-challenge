@@ -17,7 +17,12 @@ from performance.profiles.workloads import (  # noqa: E402
     resolve_runtime_shape,
 )
 from performance.reporting.console_report import print_cancelled, print_opening_banner  # noqa: E402
-from performance.sut_process import SutHandle, ensure_sut, stop_sut  # noqa: E402
+from performance.sut_process import (  # noqa: E402
+    SutHandle,
+    ensure_sut,
+    signal_process_group,
+    stop_sut,
+)
 from tests.config import TestSettings, get_test_settings  # noqa: E402
 
 LOCUSTFILE = Path(__file__).resolve().parent / "locustfile.py"
@@ -101,14 +106,6 @@ def _effective_settings() -> tuple[TestSettings, str]:
     return settings, profile.name
 
 
-def _signal_group(pid: int, sig: signal.Signals) -> None:
-    """Envía una señal al process group del hijo Locust."""
-    try:
-        os.killpg(pid, sig)
-    except ProcessLookupError:
-        return
-
-
 def _wait(proc: subprocess.Popen[Any], timeout: float) -> int | None:
     """Espera al hijo; None si sigue vivo tras el timeout."""
     try:
@@ -122,17 +119,17 @@ def _stop_locust(proc: subprocess.Popen[Any]) -> int:
     if proc.poll() is not None:
         return int(proc.returncode or 0)
 
-    _signal_group(proc.pid, signal.SIGINT)
+    signal_process_group(proc.pid, signal.SIGINT)
     code = _wait(proc, _STOP_GRACE_SEC)
     if code is not None:
         return code
 
-    _signal_group(proc.pid, signal.SIGTERM)
+    signal_process_group(proc.pid, signal.SIGTERM)
     code = _wait(proc, _TERM_GRACE_SEC)
     if code is not None:
         return code
 
-    _signal_group(proc.pid, signal.SIGKILL)
+    signal_process_group(proc.pid, signal.SIGKILL)
     return int(proc.wait())
 
 
