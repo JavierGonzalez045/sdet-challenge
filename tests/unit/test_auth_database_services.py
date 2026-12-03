@@ -1,10 +1,7 @@
 """Pruebas unitarias de auth, database, services y classifier."""
 
 from __future__ import annotations
-import ctypes
-import os
 import sqlite3
-import sys
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
@@ -209,27 +206,21 @@ def test_classifier_layers() -> None:
     ClassifyTransferResponse.model_validate(blocked.model_dump())
 
 
-def _open_fds() -> int:
-    """Cuenta descriptores (Unix) o handles (Windows) del proceso actual."""
-    if sys.platform == "win32":
-        count = ctypes.c_ulong()
-        ok = ctypes.windll.kernel32.GetProcessHandleCount(  # type: ignore[attr-defined]
-            ctypes.windll.kernel32.GetCurrentProcess(),  # type: ignore[attr-defined]
-            ctypes.byref(count),
-        )
-        if not ok:
-            raise OSError("GetProcessHandleCount falló")
-        return int(count.value)
-    return len(os.listdir("/dev/fd"))
+def _assert_closed(conn: sqlite3.Connection) -> None:
+    """Falla si la conexión sigue usable tras salir del `with`."""
+    with pytest.raises(sqlite3.ProgrammingError):
+        conn.execute("SELECT 1")
 
 
 def test_with_connect_cierra_el_descriptor(db_path: Path, settings: AppSettings) -> None:
-    """Cientos de `with connect()` no acumulan file descriptors."""
-    before = _open_fds()
+    """Cientos de `with connect()` cierran la conexión al salir."""
+    seen: list[sqlite3.Connection] = []
     for _ in range(200):
         with connect(db_path=db_path, settings=settings) as conn:
             conn.execute("SELECT 1")
-    assert _open_fds() - before < 8
+            seen.append(conn)
+    for conn in seen:
+        _assert_closed(conn)
 
 
 def test_with_connect_confirma_al_salir(db_path: Path, settings: AppSettings) -> None:
@@ -248,12 +239,14 @@ def test_with_connect_confirma_al_salir(db_path: Path, settings: AppSettings) ->
 
 
 def test_with_connect_cierra_si_la_consulta_falla(db_path: Path, settings: AppSettings) -> None:
-    """Un error SQL también libera el descriptor."""
-    before = _open_fds()
+    """Un error SQL también cierra la conexión."""
+    seen: list[sqlite3.Connection] = []
     for _ in range(50):
         try:
             with connect(db_path=db_path, settings=settings) as conn:
+                seen.append(conn)
                 conn.execute("SELECT * FROM tabla_inexistente")
         except sqlite3.OperationalError:
             pass
-    assert _open_fds() - before < 8
+    for conn in seen:
+        _assert_closed(conn)
