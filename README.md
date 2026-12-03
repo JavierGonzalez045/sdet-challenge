@@ -48,7 +48,7 @@ sdet-challenge/
 │   ├── tasks/             # Acciones HTTP con pesos dinámicos
 │   ├── data/              # Aprovisionamiento de cuentas y snapshot de apertura
 │   └── reporting/         # SLO gate + consola estilo k6
-├── scripts/               # setup_venv (.sh/.cmd + .py), ai_harness_gate.py, docker_qa.py
+├── scripts/               # setup_venv (.sh/.cmd/.ps1 + .py), ai_harness_gate, docker_qa
 ├── mcp_server/            # FastMCP (Tools + Resources) + mcp.example.json
 ├── oci/build_spec.yaml    # Reto 4: pipeline OCI DevOps (6 etapas)
 ├── Dockerfile             # Reto 4: imagen sdet-challenge
@@ -86,43 +86,41 @@ git clone https://github.com/JavierGonzalez045/sdet-challenge.git sdet-challenge
 cd sdet-challenge
 ```
 
-**2. Entorno Python** — un launcher por SO (misma lógica; elige el binario por ti):
+**2. Setup completo** (Python + `.venv` + `pip install -e .` + `e2e` npm + Chromium).
+El launcher elige el binario de Python y **activa el venv al terminar** si lo invocas así:
 
-| SO | Setup | Activar después |
-| -- | ----- | --------------- |
-| macOS / Linux | `sh scripts/setup_venv.sh` | `source .venv/bin/activate` |
-| Windows (CMD / PowerShell) | `scripts\setup_venv.cmd` | `.\.venv\Scripts\Activate.ps1` |
+| SO | Comando (activa el venv al final) |
+| -- | --------------------------------- |
+| macOS / Linux (zsh/bash) | `source scripts/setup_venv.sh` |
+| Windows CMD | `scripts\setup_venv.cmd` |
+| Windows PowerShell | `. .\scripts\setup_venv.ps1` |
 
-```bash
-# 3. Suite Playwright TypeScript (Reto 2) — con el venv ya activo
-cd e2e
-npm install
-npx playwright install chromium
-cd ..
-```
-
-> **Diseño deliberado (no es un políglota):** Windows no trae `sh` nativo y macOS/Linux no
-> ejecutan `.cmd` nativo. Por eso hay dos launchers finos (`.sh` / `.cmd`) y **un solo motor**
-> cross-platform: `scripts/setup_venv.py`. Ambos launchers buscan `python3` / `python` / `py`,
-> instalan Python `>=3.12` si falta (brew / MacPorts / apt o winget) y delegan en el `.py` para
-> crear `.venv` + `pip install -e .`. La activación va en tu terminal: un hijo no puede activar
-> la shell padre.
+> Un proceso hijo **no puede** activar la shell padre. Por eso en macOS/Linux se usa
+> `source` (o `.`) y en PowerShell el dot-source (`. .\…`). En CMD, `setup_venv.cmd`
+> activa la sesión actual con `call activate.bat`.
 >
-> **Variables de entorno:** el proyecto carga `.env` si existe o usa `.env.example` como fallback.
+> El motor único es `scripts/setup_venv.py`. Los launchers solo lo arrancan y activan.
+> Logs con prefijo `[setup]` (`▸` paso, `✓` ok, `!` aviso, `✗` error). Detalle de pip/npm:
+> `SETUP_VERBOSE=1 source scripts/setup_venv.sh`.
+>
+> **Variables de entorno:** carga `.env` si existe o `.env.example` como fallback.
 > Para personalizar: `cp .env.example .env` (Windows: `copy .env.example .env`).
 
-Con estos pasos el entorno queda listo. Las secciones siguientes asumen el venv activo.
+Con el setup listo y el venv activo, ya puedes levantar el SUT o correr las suites.
 
 ---
 
 ## Levantar el SUT
 
+El SUT es la app FastAPI (API + UI + SQLite). Hace falta para Locust y para pruebas
+manuales en el navegador. La suite `e2e/` puede arrancarlo sola con `webServer` de
+Playwright si `/health` no responde.
+
 ```bash
 uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
-Al iniciar, el SUT crea automáticamente el esquema SQLite (modo WAL) y los datos iniciales.
-La suite `e2e/` también puede arrancar el SUT sola vía `webServer` de Playwright si `/health` no responde.
+Al iniciar crea el esquema SQLite (WAL) y los datos seed.
 
 | Ruta                              | Descripción                                                             |
 | --------------------------------- | ----------------------------------------------------------------------- |

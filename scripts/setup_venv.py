@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Crea .venv con Python >=3.12 e instala el proyecto (macOS, Linux y Windows)."""
+"""Setup local: .venv Python >=3.12, dependencias del repo y suite e2e (npm + Chromium)."""
 
 from __future__ import annotations
 import os
@@ -12,30 +12,45 @@ from typing import Final
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 VENV_DIR: Final[Path] = REPO_ROOT / ".venv"
+E2E_DIR: Final[Path] = REPO_ROOT / "e2e"
 MIN_VERSION: Final[tuple[int, int]] = (3, 12)
 _VERSION_PROBE: Final[str] = (
     "import sys; v=sys.version_info; print(f'{v.major}.{v.minor}.{v.micro}')"
 )
+_VERBOSE: Final[bool] = os.environ.get("SETUP_VERBOSE", "").lower() in {"1", "true", "yes"}
+_COLOR: Final[bool] = sys.stdout.isatty() and os.environ.get("NO_COLOR") is None
 
 
-def _info(message: str) -> None:
-    """Imprime un mensaje de progreso en stdout."""
-    print(f"[setup_venv] {message}", flush=True)
+def _c(code: str, text: str) -> str:
+    """Aplica color ANSI si la salida es un TTY."""
+    if not _COLOR:
+        return text
+    return f"\033[{code}m{text}\033[0m"
 
 
-def _warn(message: str) -> None:
-    """Imprime una advertencia en stderr."""
-    print(f"[setup_venv] AVISO: {message}", file=sys.stderr, flush=True)
+def _log(kind: str, message: str, *, err: bool = False) -> None:
+    """Log unificado: step / ok / warn / err / cmd."""
+    styles = {
+        "step": ("36", "▸"),
+        "ok": ("32", "✓"),
+        "warn": ("33", "!"),
+        "err": ("31", "✗"),
+        "cmd": ("90", "$"),
+        "info": ("90", "·"),
+    }
+    color, mark = styles.get(kind, ("0", "·"))
+    prefix = _c(color, f"[setup] {mark}")
+    print(f"{prefix} {message}", file=sys.stderr if err else sys.stdout, flush=True)
 
 
 def _die(message: str, code: int = 1) -> int:
-    """Imprime un error en stderr y retorna el código de salida."""
-    print(f"[setup_venv] ERROR: {message}", file=sys.stderr, flush=True)
+    """Imprime error y retorna código de salida."""
+    _log("err", message, err=True)
     return code
 
 
 def _os_family() -> str:
-    """Clasifica el sistema operativo en windows, macos o linux."""
+    """Clasifica el SO en windows, macos o linux."""
     system = platform.system().lower()
     if system == "windows":
         return "windows"
@@ -77,13 +92,13 @@ def _probe_interpreter(command: list[str]) -> tuple[int, int, int] | None:
 
 
 def _supported_minors() -> list[int]:
-    """Minors de Python a considerar, del más reciente soportado al mínimo (3.12)."""
+    """Minors de Python a considerar (más reciente → 3.12)."""
     newest = max(14, sys.version_info.minor if sys.version_info.major == 3 else 14)
     return list(range(newest, MIN_VERSION[1] - 1, -1))
 
 
 def _candidate_commands(family: str) -> list[list[str]]:
-    """Lista de comandos candidatos ordenados de más reciente a más genérico."""
+    """Comandos candidatos ordenados de más reciente a más genérico."""
     named = [f"python3.{minor}" for minor in _supported_minors()]
     named.extend(["python3", "python"])
     commands: list[list[str]] = [[name] for name in named if shutil.which(name)]
@@ -96,35 +111,30 @@ def _candidate_commands(family: str) -> list[list[str]]:
 
 def _mac_port_binaries() -> list[Path]:
     """Binarios Python de MacPorts en rutas conocidas."""
-    roots = [
-        Path("/opt/local/bin"),
-        Path("/opt/local/Library/Frameworks/Python.framework/Versions"),
-    ]
     found: list[Path] = []
     for minor in _supported_minors():
         found.append(Path(f"/opt/local/bin/python3.{minor}"))
         found.append(
             Path(
-                f"/opt/local/Library/Frameworks/Python.framework/Versions/"
+                "/opt/local/Library/Frameworks/Python.framework/Versions/"
                 f"3.{minor}/bin/python3.{minor}"
             )
         )
-    for root in roots[:1]:
-        if root.is_dir():
-            found.extend(sorted(root.glob("python3.*"), reverse=True))
+    root = Path("/opt/local/bin")
+    if root.is_dir():
+        found.extend(sorted(root.glob("python3.*"), reverse=True))
     return found
 
 
 def _extra_python_binaries(family: str) -> list[list[str]]:
-    """Rutas absolutas habituales cuando el instalador aún no actualizó el PATH."""
+    """Rutas absolutas habituales fuera de PATH."""
     extras: list[Path] = []
     if family == "macos":
         brew = shutil.which("brew")
         if brew is not None:
             for minor in _supported_minors():
-                formula = f"python@{MIN_VERSION[0]}.{minor}"
                 prefix = subprocess.run(  # noqa: S603
-                    [brew, "--prefix", formula],
+                    [brew, "--prefix", f"python@{MIN_VERSION[0]}.{minor}"],
                     capture_output=True,
                     text=True,
                     check=False,
@@ -163,10 +173,22 @@ def find_best_python(family: str) -> list[str] | None:
     return scored[0][1]
 
 
-def _run(command: list[str], *, cwd: Path | None = None) -> int:
-    """Ejecuta un comando mostrando salida en vivo; retorna el exit code."""
-    _info("$ " + " ".join(command))
-    completed = subprocess.run(command, cwd=cwd or REPO_ROOT, check=False)  # noqa: S603
+def _run(command: list[str], *, cwd: Path | None = None, quiet: bool = False) -> int:
+    """Ejecuta un comando; en modo quiet captura salida salvo error."""
+    _log("cmd", " ".join(command))
+    use_quiet = quiet and not _VERBOSE
+    completed = subprocess.run(  # noqa: S603
+        command,
+        cwd=cwd or REPO_ROOT,
+        check=False,
+        capture_output=use_quiet,
+        text=True,
+    )
+    if use_quiet and completed.returncode != 0:
+        if completed.stdout:
+            print(completed.stdout, end="")
+        if completed.stderr:
+            print(completed.stderr, end="", file=sys.stderr)
     return completed.returncode
 
 
@@ -187,14 +209,14 @@ def _install_with_macports() -> int:
         return 1
     sudo = shutil.which("sudo")
     prefix = [sudo] if sudo else []
-    return _run([*prefix, port, "install", "python312"])
+    return _run([*prefix, str(port), "install", "python312"])
 
 
 def _install_with_winget() -> int:
     """Instala Python 3.12 con winget en Windows."""
     winget = shutil.which("winget")
     if winget is None:
-        _warn("winget no está disponible. Instala Python 3.12+ desde https://www.python.org/downloads/")
+        _log("warn", "winget no disponible. Instala Python 3.12+ desde python.org", err=True)
         return 1
     return _run(
         [
@@ -213,37 +235,36 @@ def _install_with_apt() -> int:
     """Instala Python 3.12 con apt en Linux Debian/Ubuntu."""
     apt = shutil.which("apt-get")
     if apt is None:
-        _warn("apt-get no está disponible. Instala python3.12 manualmente y reintenta.")
+        _log("warn", "apt-get no disponible. Instala python3.12 manualmente.", err=True)
         return 1
     sudo = shutil.which("sudo")
     prefix = [sudo] if sudo else []
-    code = _run([*prefix, apt, "update"])
+    code = _run([*prefix, apt, "update"], quiet=True)
     if code != 0:
         return code
-    return _run([*prefix, apt, "install", "-y", "python3.12", "python3.12-venv", "python3.12-dev"])
+    return _run(
+        [*prefix, apt, "install", "-y", "python3.12", "python3.12-venv", "python3.12-dev"]
+    )
 
 
 def _install_on_macos() -> int:
     """Intenta Homebrew y, si no hay, MacPorts."""
     if shutil.which("brew"):
-        _info("Instalando con Homebrew (python@3.12)...")
+        _log("info", "Instalando Python con Homebrew…")
         return _install_with_brew()
     port = shutil.which("port") or (
         "/opt/local/bin/port" if Path("/opt/local/bin/port").is_file() else None
     )
     if port is not None:
-        _info("Instalando con MacPorts (python312)...")
+        _log("info", "Instalando Python con MacPorts…")
         return _install_with_macports()
-    _warn(
-        "No hay Homebrew ni MacPorts. Instala Python 3.12+ desde "
-        "https://www.python.org/downloads/ o `brew install python@3.12`."
-    )
+    _log("warn", "Sin Homebrew/MacPorts. Instala Python 3.12+ y reintenta.", err=True)
     return 1
 
 
 def install_python(family: str) -> int:
-    """Instala Python >=3.12 con el gestor nativo del sistema operativo."""
-    _info(f"No hay Python >={MIN_VERSION[0]}.{MIN_VERSION[1]}. Intentando instalarlo ({family})...")
+    """Instala Python >=3.12 con el gestor nativo del SO."""
+    _log("step", f"Instalando Python >={MIN_VERSION[0]}.{MIN_VERSION[1]} ({family})")
     if family == "macos":
         return _install_on_macos()
     if family == "windows":
@@ -260,87 +281,132 @@ def venv_python_path(family: str) -> Path:
 
 def create_venv(python_cmd: list[str], family: str) -> int:
     """Crea (o recrea) el entorno virtual en .venv."""
+    _log("step", "Entorno virtual (.venv)")
     target = venv_python_path(family)
     if target.is_file():
         existing = _probe_interpreter([str(target)])
         if existing is not None and existing[:2] >= MIN_VERSION:
-            _info(f"Reutilizando .venv existente ({existing[0]}.{existing[1]}.{existing[2]}).")
+            _log("ok", f"Reutilizado (.venv Python {existing[0]}.{existing[1]}.{existing[2]})")
             return 0
-        _info("El .venv actual no cumple >=3.12; se recreará.")
+        _log("info", "El .venv actual no cumple >=3.12; se recreará")
         shutil.rmtree(VENV_DIR)
-    return _run([*python_cmd, "-m", "venv", str(VENV_DIR)])
+    code = _run([*python_cmd, "-m", "venv", str(VENV_DIR)])
+    if code == 0:
+        _log("ok", "Creado .venv")
+    return code
 
 
 def install_project(family: str) -> int:
     """Instala el proyecto en modo editable dentro del venv."""
+    _log("step", "Dependencias Python (pip install -e .)")
     python_bin = venv_python_path(family)
     if not python_bin.is_file():
         return _die(f"No se encontró el intérprete del venv: {python_bin}")
-    upgrade = _run([str(python_bin), "-m", "pip", "install", "--upgrade", "pip"])
+    upgrade = _run(
+        [str(python_bin), "-m", "pip", "install", "--upgrade", "pip"],
+        quiet=True,
+    )
     if upgrade != 0:
         return upgrade
-    return _run([str(python_bin), "-m", "pip", "install", "-e", str(REPO_ROOT)])
+    code = _run(
+        [str(python_bin), "-m", "pip", "install", "-e", str(REPO_ROOT)],
+        quiet=True,
+    )
+    if code == 0:
+        _log("ok", "Paquete sdet-challenge instalado en el venv")
+    return code
+
+
+def install_e2e() -> int:
+    """Instala dependencias npm de e2e/ y Chromium de Playwright."""
+    _log("step", "Suite Playwright (e2e/)")
+    if not (E2E_DIR / "package.json").is_file():
+        return _die(f"No se encontró {E2E_DIR / 'package.json'}")
+    npm = shutil.which("npm")
+    if npm is None:
+        _log(
+            "warn",
+            "npm no está en PATH. Instala Node.js 22+ y reintenta, o corre "
+            "`cd e2e && npm install && npx playwright install chromium`.",
+            err=True,
+        )
+        return 0
+    code = _run([npm, "install"], cwd=E2E_DIR, quiet=True)
+    if code != 0:
+        return _die("Falló `npm install` en e2e/")
+    _log("ok", "node_modules listo")
+    code = _run([npm, "exec", "--", "playwright", "install", "chromium"], cwd=E2E_DIR, quiet=True)
+    if code != 0:
+        return _die("Falló `playwright install chromium`")
+    _log("ok", "Chromium de Playwright instalado")
+    return 0
 
 
 def activation_command(family: str) -> str:
-    """Devuelve el comando de activación adecuado para la shell actual."""
+    """Comando de activación manual (fallback si el launcher no pudo sourcer)."""
     if family == "windows":
         return r".\.venv\Scripts\Activate.ps1"
     return "source .venv/bin/activate"
 
 
 def resolve_python(family: str) -> list[str] | None:
-    """Encuentra Python >=3.12 o intenta instalarlo; None si no hay intérprete usable."""
+    """Encuentra Python >=3.12 o intenta instalarlo."""
     python_cmd = find_best_python(family)
     if python_cmd is not None:
         return python_cmd
     if install_python(family) != 0:
-        _die(
-            "No se pudo instalar Python automáticamente. "
-            "Instala Python 3.12+ y vuelve a ejecutar: "
-            "python3 scripts/setup_venv.py"
-        )
+        _die("No se pudo instalar Python automáticamente. Instala 3.12+ y reintenta.")
         return None
     python_cmd = find_best_python(family)
     if python_cmd is None:
-        _die(
-            "Python 3.12+ se instaló, pero no está visible en PATH. "
-            "Cierra y abre la terminal, luego reintenta el script."
-        )
+        _die("Python 3.12+ instalado, pero no visible en PATH. Reabre la terminal.")
     return python_cmd
 
 
-def _print_activation_hint(family: str) -> None:
-    """Muestra el comando de activación para la shell del usuario."""
-    _info("Entorno listo.")
-    print()
-    print("Activa el entorno en esta terminal:")
-    print(f"  {activation_command(family)}")
-    print()
-    print("Luego puedes levantar el SUT o correr las suites Python.")
+def _write_activate_marker(family: str) -> None:
+    """Escribe un marcador para que el launcher active el venv en la shell padre."""
+    marker = REPO_ROOT / ".venv" / ".setup_activate"
+    marker.write_text(activation_command(family) + "\n", encoding="utf-8")
+
+
+def _print_summary(family: str) -> None:
+    """Resumen final del setup."""
+    _log("ok", "Setup completo")
+    _log("info", "SUT:        uvicorn app.main:app --host 0.0.0.0 --port 8000")
+    _log("info", "E2E:        cd e2e && npm test")
+    _log("info", "Gate:       python scripts/ai_harness_gate.py .")
+    if os.environ.get("SETUP_ACTIVATE") == "1":
+        _log("ok", "El launcher activará el venv en esta terminal")
+        return
+    _log("warn", f"Activa el venv: {activation_command(family)}", err=True)
 
 
 def main() -> int:
-    """Orquesta detección de SO, Python, creación de venv e instalación."""
+    """Orquesta detección de SO, venv, pip y e2e."""
     family = _os_family()
-    _info(f"Sistema detectado: {family} ({platform.system()} {platform.machine()})")
-    _info(f"Bootstrapper actual: Python {platform.python_version()} ({sys.executable})")
+    _log("step", f"Sistema: {family} ({platform.system()} {platform.machine()})")
+    _log("info", f"Bootstrap: Python {platform.python_version()}")
 
     python_cmd = resolve_python(family)
     if python_cmd is None:
         return 1
-
     version = _probe_interpreter(python_cmd)
     if version is None:
         return _die("No se pudo leer la versión del intérprete seleccionado.")
-    _info(f"Usando {' '.join(python_cmd)} (Python {version[0]}.{version[1]}.{version[2]})")
+    _log(
+        "ok",
+        f"Python {version[0]}.{version[1]}.{version[2]} ← {' '.join(python_cmd)}",
+    )
 
     if create_venv(python_cmd, family) != 0:
         return _die("Falló la creación del entorno virtual (.venv).")
     if install_project(family) != 0:
         return _die("Falló `pip install -e .` dentro del venv.")
+    if install_e2e() != 0:
+        return 1
 
-    _print_activation_hint(family)
+    _write_activate_marker(family)
+    _print_summary(family)
     return 0
 
 
