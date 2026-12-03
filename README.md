@@ -93,9 +93,15 @@ Elige el binario de Python por ti y **activa el venv al terminar**:
 
 | SO                         | Comando                        |
 | -------------------------- | ------------------------------ |
-| macOS / Linux              | `source scripts/setup_venv.sh` |
+| macOS / Linux / WSL        | `source scripts/setup_venv.sh` |
 | Windows (CMD o PowerShell) | `scripts\setup_venv.cmd`       |
 
+> **Ubuntu en WSL:** la imagen habitual es Ubuntu 22.04 y trae Python 3.10. `apt` no tiene
+> `python3.12` (tampoco Ubuntu 26.04, que trae 3.14). El mismo comando lo instala al lado del
+> Python del sistema, desde el PPA [deadsnakes](https://launchpad.net/~deadsnakes/+archive/ubuntu/ppa),
+> y pide la contraseña de `sudo`. En Ubuntu 24.04 el paquete ya está en `apt` y no se añade el PPA.
+> macOS no usa este camino: sigue con Homebrew o MacPorts.
+>
 > En macOS/Linux hay que usar `source` (no `sh …`): solo así el venv queda activo en tu
 > terminal. En Windows, `scripts\setup_venv.cmd` vale igual desde CMD o PowerShell y activa
 > con `call activate.bat`.

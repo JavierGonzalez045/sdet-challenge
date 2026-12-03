@@ -173,7 +173,13 @@ def find_best_python(family: str) -> list[str] | None:
     return scored[0][1]
 
 
-def _run(command: list[str], *, cwd: Path | None = None, quiet: bool = False) -> int:
+def _run(
+    command: list[str],
+    *,
+    cwd: Path | None = None,
+    quiet: bool = False,
+    env: dict[str, str] | None = None,
+) -> int:
     """Ejecuta un comando; en modo quiet captura salida salvo error."""
     _log("cmd", " ".join(command))
     use_quiet = quiet and not _VERBOSE
@@ -183,6 +189,7 @@ def _run(command: list[str], *, cwd: Path | None = None, quiet: bool = False) ->
         check=False,
         capture_output=use_quiet,
         text=True,
+        env=env,
     )
     if use_quiet and completed.returncode != 0:
         if completed.stdout:
@@ -231,20 +238,107 @@ def _install_with_winget() -> int:
     )
 
 
-def _install_with_apt() -> int:
-    """Instala Python 3.12 con apt en Linux Debian/Ubuntu."""
-    apt = shutil.which("apt-get")
-    if apt is None:
-        _log("warn", "apt-get no disponible. Instala python3.12 manualmente.", err=True)
-        return 1
+_APT_PYTHON_PACKAGES: Final[tuple[str, ...]] = (
+    "python3.12",
+    "python3.12-venv",
+    "python3.12-dev",
+)
+_DEADSNAKES_PPA: Final[str] = "ppa:deadsnakes/ppa"
+
+
+def apt_candidate_version(policy_text: str) -> str | None:
+    """Devuelve el Candidate de `apt-cache policy`, o None si no hay paquete."""
+    for line in policy_text.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("Candidate:"):
+            continue
+        candidate = stripped.split(":", 1)[1].strip()
+        if candidate and candidate != "(none)":
+            return candidate
+        return None
+    return None
+
+
+def _apt_env() -> dict[str, str]:
+    """Evita prompts de apt/needrestart en WSL y en instalaciones desatendidas."""
+    env = os.environ.copy()
+    env["DEBIAN_FRONTEND"] = "noninteractive"
+    env["NEEDRESTART_MODE"] = "a"
+    return env
+
+
+def _apt_invoke(args: list[str]) -> list[str]:
+    """Antepone sudo sin perder DEBIAN_FRONTEND (sudo limpia el entorno)."""
     sudo = shutil.which("sudo")
-    prefix = [sudo] if sudo else []
-    code = _run([*prefix, apt, "update"], quiet=True)
+    if sudo is None:
+        return args
+    return [sudo, "DEBIAN_FRONTEND=noninteractive", "NEEDRESTART_MODE=a", *args]
+
+
+def _apt_get() -> str | None:
+    """Ruta de apt-get, o None si esta distro no lo tiene."""
+    return shutil.which("apt-get")
+
+
+def _python312_candidate() -> str | None:
+    """Consulta si apt ya puede instalar python3.12."""
+    apt_cache = shutil.which("apt-cache")
+    if apt_cache is None:
+        return None
+    result = subprocess.run(  # noqa: S603
+        [apt_cache, "policy", "python3.12"],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=20,
+    )
+    if result.returncode != 0:
+        return None
+    return apt_candidate_version(result.stdout)
+
+
+def _enable_deadsnakes(apt: str) -> int:
+    """Activa el PPA deadsnakes. Ubuntu 22.04 y 26.04 no publican Python 3.12."""
+    _log("info", "Esta Ubuntu no trae Python 3.12 en apt. Añadiendo el PPA deadsnakes…")
+    code = _run(
+        _apt_invoke([apt, "install", "-y", "software-properties-common"]),
+        quiet=True,
+        env=_apt_env(),
+    )
     if code != 0:
         return code
+    add_repo = shutil.which("add-apt-repository")
+    if add_repo is None:
+        return _die("No apareció add-apt-repository. Instala software-properties-common.")
     return _run(
-        [*prefix, apt, "install", "-y", "python3.12", "python3.12-venv", "python3.12-dev"]
+        _apt_invoke([add_repo, "-y", _DEADSNAKES_PPA]),
+        env=_apt_env(),
     )
+
+
+def _install_python312_apt(apt: str) -> int:
+    """Instala el intérprete 3.12 junto al Python del sistema, sin reemplazarlo."""
+    return _run(
+        _apt_invoke([apt, "install", "-y", *_APT_PYTHON_PACKAGES]),
+        env=_apt_env(),
+    )
+
+
+def _install_with_apt() -> int:
+    """Instala Python 3.12 con apt. En 22.04/26.04 usa deadsnakes; en 24.04, el archivo oficial."""
+    apt = _apt_get()
+    if apt is None:
+        return _die("apt-get no disponible. Instala Python 3.12+ y reintenta.")
+    if _run(_apt_invoke([apt, "update"]), quiet=True, env=_apt_env()) != 0:
+        return 1
+    if _python312_candidate() is None:
+        if _enable_deadsnakes(apt) != 0:
+            return 1
+        if _run(_apt_invoke([apt, "update"]), quiet=True, env=_apt_env()) != 0:
+            return 1
+    if _python312_candidate() is None:
+        return _die("python3.12 no está en apt ni en el PPA deadsnakes.")
+    return _install_python312_apt(apt)
 
 
 def _install_on_macos() -> int:

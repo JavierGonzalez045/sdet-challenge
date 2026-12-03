@@ -102,12 +102,15 @@ install_python() {
     return $?
   fi
   if command -v apt-get >/dev/null 2>&1; then
+    # Solo un intérprete para arrancar el motor. Python 3.12 lo instala setup_venv.py
+    # (apt oficial en Ubuntu 24.04; PPA deadsnakes en 22.04 y 26.04).
+    log "Instalando python3 del sistema para poder continuar…"
     if command -v sudo >/dev/null 2>&1; then
-      sudo apt-get update
-      sudo apt-get install -y python3.12 python3.12-venv python3.12-dev
+      sudo DEBIAN_FRONTEND=noninteractive apt-get update \
+        && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y python3
     else
-      apt-get update
-      apt-get install -y python3.12 python3.12-venv python3.12-dev
+      DEBIAN_FRONTEND=noninteractive apt-get update \
+        && DEBIAN_FRONTEND=noninteractive apt-get install -y python3
     fi
     return $?
   fi
