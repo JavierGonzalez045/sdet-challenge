@@ -98,6 +98,10 @@ Elige el binario de Python por ti y **activa el venv al terminar**:
 > terminal. En Windows, `scripts\setup_venv.cmd` vale igual desde CMD o PowerShell y activa
 > con `call activate.bat`.
 >
+> Para salir del venv y seguir en la misma terminal, escribe `deactivate`. El prompt deja
+> de mostrar `(.venv)`. `exit` cierra la terminal completa. Si el SUT sigue en primer
+> plano, primero `Ctrl+C` y después `deactivate`.
+>
 > Motor único: `scripts/setup_venv.py`. Launchers: `.sh` (Unix) y `.cmd` (Windows).
 > Logs `[setup]` (`▸` `✓` `!` `✗`). Detalle pip/npm: `SETUP_VERBOSE=1 source scripts/setup_venv.sh`.
 >
@@ -115,24 +119,37 @@ manuales en el navegador. La suite `e2e/` puede arrancarlo sola con `webServer` 
 Playwright si `/health` no responde.
 
 ```bash
-# Comando corto (host/puerto desde .env → APP_HOST / APP_PORT)
+# Comando corto. Lee APP_HOST y APP_PORT del .env y abre el navegador.
 python -m app
-# equivalente: sdet-sut
+# el mismo entrypoint, ya instalado en el venv:
+sdet-sut
 
-# Overrides opcionales (ganan sobre el .env)
+# Ese comando corto es este uvicorn, con los defaults de .env:
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+
+# Un flag pisa el .env y el uvicorn equivalente cambia igual:
 python -m app --port 8080
+# uvicorn app.main:app --host 0.0.0.0 --port 8080
+
 python -m app --host 127.0.0.1 --port 9000
-python -m app --reload          # recarga en desarrollo
+# uvicorn app.main:app --host 127.0.0.1 --port 9000
+
+python -m app --reload
+# uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+python -m app --no-browser
+# mismo uvicorn, sin abrir la ventana
 ```
 
 | Variable   | Default     | Rol                                      |
 | ---------- | ----------- | ---------------------------------------- |
 | `APP_HOST` | `0.0.0.0`   | Bind de Uvicorn (todas las interfaces)   |
 | `APP_PORT` | `8000`      | Puerto de escucha                        |
-| `BASE_URL` | `http://localhost:8000` | URL para abrir en el navegador / clientes |
+| `BASE_URL` | `http://localhost:8000` | URL de clientes y pruebas                |
 
-> `0.0.0.0` es la dirección de *bind*, no la URL del navegador. Abre
-> `http://localhost:8000` (o el `BASE_URL` de tu `.env`).
+> `0.0.0.0` es la dirección de *bind*, no la URL del navegador. `python -m app`
+> abre solo `http://localhost:8000` (o `http://localhost:<APP_PORT>` si cambias el puerto).
+> La raíz redirige a `/login`.
 
 Al iniciar crea el esquema SQLite (WAL) y los datos seed.
 

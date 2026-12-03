@@ -372,7 +372,8 @@ def _write_activate_marker(family: str) -> None:
 def _print_summary(family: str) -> None:
     """Resumen final del setup."""
     _log("ok", "Setup completo")
-    _log("info", "SUT:        python -m app   (o: sdet-sut)")
+    _log("info", "SUT:        python -m app   (o: sdet-sut; abre el navegador)")
+    _log("info", "Salir venv: deactivate")
     _log("info", "E2E:        cd e2e && npm test")
     _log("info", "Gate:       python scripts/ai_harness_gate.py .")
     if os.environ.get("SETUP_ACTIVATE") == "1":
