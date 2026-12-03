@@ -449,6 +449,17 @@ def _remember_node_dir(npm: str) -> None:
     marker.write_text(str(Path(npm).parent), encoding="utf-8", newline="\n")
 
 
+def _expose_node_on_path(npm: str) -> None:
+    """Deja `node` visible: npm.cmd no lo hereda si se invocó por ruta absoluta."""
+    node_dir = str(Path(npm).resolve().parent)
+    current = os.environ.get("PATH", "")
+    parts = [part for part in current.split(os.pathsep) if part]
+    already = any(os.path.normcase(part) == os.path.normcase(node_dir) for part in parts)
+    if not already:
+        os.environ["PATH"] = node_dir + (os.pathsep + current if current else "")
+    _remember_node_dir(npm)
+
+
 def _install_node_windows() -> int:
     """Instala Node.js LTS (22 o superior) con winget."""
     winget = shutil.which("winget")
@@ -486,7 +497,7 @@ def _ensure_npm(family: str) -> str | None:
             err=True,
         )
         return None
-    _remember_node_dir(npm)
+    _expose_node_on_path(npm)
     return npm
 
 
@@ -524,7 +535,7 @@ def install_e2e(family: str) -> int:
     npm = _ensure_npm(family)
     if npm is None:
         return 1 if family == "windows" else 0
-    if _run([npm, "install"], cwd=E2E_DIR, quiet=True) != 0:
+    if _run([npm, "install", "--ignore-scripts"], cwd=E2E_DIR, quiet=True) != 0:
         return _die("Falló `npm install` en e2e/")
     _log("ok", "node_modules listo")
     if _install_playwright_chromium(npm) != 0:

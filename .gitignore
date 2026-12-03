@@ -4,7 +4,7 @@ guide/
 .cursorrules
 
 # Entorno virtual
-.venv/
+.venv/image.png
 venv/
 env/
 
