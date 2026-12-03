@@ -1,35 +1,43 @@
 #!/bin/sh
-# Launcher macOS/Linux.
-# Recomendado (activa .venv al terminar):
-#   source scripts/setup_venv.sh
-# Alternativa (no activa la shell padre):
-#   sh scripts/setup_venv.sh
-
-# No usamos `set -e` aquí: el script se puede sourcer y un fallo parcial
-# no debe tumbar la shell interactiva del usuario.
+# Launcher macOS/Linux — instala .venv + deps + e2e y activa el venv si se usa source.
+#
+#   source scripts/setup_venv.sh     # recomendado (deja el venv activo)
+#   sh scripts/setup_venv.sh         # solo instala (hay que activar a mano)
 
 log() { printf '%s\n' "[setup] · $*"; }
 ok() { printf '%s\n' "[setup] ✓ $*"; }
 err() { printf '%s\n' "[setup] ✗ $*" >&2; }
 
-# Ruta absoluta del propio script (válida con source en zsh/bash y con sh).
-_script_path() {
-  if [ -n "${ZSH_VERSION:-}" ]; then
-    # zsh: %x = archivo actual al hacer source (no uses $0)
-    # shellcheck disable=SC2296
-    printf '%s\n' "${(%):-%x}"
-    return 0
-  fi
-  if [ -n "${BASH_VERSION:-}" ] && [ -n "${BASH_SOURCE[0]:-}" ]; then
-    printf '%s\n' "${BASH_SOURCE[0]}"
-    return 0
-  fi
-  printf '%s\n' "$0"
-}
+# --- Resolver ruta del script (TOP LEVEL: no poner %x dentro de una función) ---
+if [ -n "${ZSH_VERSION:-}" ]; then
+  # shellcheck disable=SC2296
+  _SETUP_FILE="${(%):-%x}"
+elif [ -n "${BASH_VERSION:-}" ] && [ -n "${BASH_SOURCE[0]:-}" ]; then
+  _SETUP_FILE="${BASH_SOURCE[0]}"
+else
+  _SETUP_FILE="$0"
+fi
 
-_SCRIPT="$(_script_path)"
-_SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$_SCRIPT")" && pwd -P)"
-ROOT="$(CDPATH= cd -- "$_SCRIPT_DIR/.." && pwd -P)"
+# Una sola línea, sin CR
+_SETUP_FILE=$(printf '%s' "$_SETUP_FILE" | tr -d '\r' | head -n 1)
+
+# Expandir ~ al inicio
+case "$_SETUP_FILE" in
+  "~/"*) _SETUP_FILE="$HOME/${_SETUP_FILE#~/}" ;;
+  "~") _SETUP_FILE="$HOME" ;;
+esac
+
+# Absolutizar si es relativa
+case "$_SETUP_FILE" in
+  /*) ;;
+  *) _SETUP_FILE="$PWD/$_SETUP_FILE" ;;
+esac
+
+_SETUP_DIR=$(dirname -- "$_SETUP_FILE")
+if ! ROOT=$(CDPATH= cd -- "$_SETUP_DIR/.." && pwd -P); then
+  err "No se pudo resolver la raíz del repo desde: $_SETUP_FILE"
+  return 1 2>/dev/null || exit 1
+fi
 ENGINE="$ROOT/scripts/setup_venv.py"
 
 is_sourced() {
@@ -149,7 +157,7 @@ finish() {
 
 if [ ! -f "$ENGINE" ]; then
   err "No se encontró el motor: $ENGINE"
-  err "Script resuelto como: $_SCRIPT"
+  err "Script resuelto como: $_SETUP_FILE"
   return 1 2>/dev/null || exit 1
 fi
 
