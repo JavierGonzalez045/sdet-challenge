@@ -1,0 +1,120 @@
+{
+  "info": {
+    "name": "sdet-challenge",
+    "description": "Portal de transferencias. Ejecuta Login antes de cuentas y transferencias: el script guarda access_token. En Authorize de Swagger pega solo el token, sin Bearer; esta colección ya envía Authorization: Bearer {{access_token}}.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8000" },
+    { "key": "username", "value": "alice" },
+    { "key": "password", "value": "password123" },
+    { "key": "access_token", "value": "" },
+    { "key": "from_account", "value": "DO-1001" },
+    { "key": "to_account", "value": "DO-2002" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "auth": { "type": "noauth" },
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/health",
+        "description": "Estado del servicio y de SQLite."
+      }
+    },
+    {
+      "name": "Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Login responde 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('access_token', body.access_token);",
+              "if (pm.environment.name) {",
+              "    pm.environment.set('access_token', body.access_token);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": { "type": "noauth" },
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{base_url}}/api/v1/auth/login",
+        "description": "Emite el JWT. El script deja access_token en la colección y, si hay environment activo, también ahí."
+      }
+    },
+    {
+      "name": "Listar cuentas",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/v1/accounts",
+        "description": "Cuentas del usuario del token. Requiere Login previo."
+      }
+    },
+    {
+      "name": "Detalle de cuenta",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/api/v1/accounts/{{from_account}}",
+        "description": "Saldo e historial reciente de from_account. 403 si la cuenta no es del usuario."
+      }
+    },
+    {
+      "name": "Crear transferencia",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "{{$guid}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"from_account\": \"{{from_account}}\",\n  \"to_account\": \"{{to_account}}\",\n  \"amount\": \"250.50\",\n  \"currency\": \"DOP\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{base_url}}/api/v1/transfers",
+        "description": "Debita from_account (monto + comisión 0.15%). Cada envío usa un Idempotency-Key nuevo, así que repite el débito."
+      }
+    },
+    {
+      "name": "Clasificar transferencia",
+      "request": {
+        "auth": { "type": "noauth" },
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"description\": \"pago de luz edesur\",\n  \"amount\": \"150.00\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{base_url}}/api/v1/ai/classify-transfer",
+        "description": "Endpoint público. No usa Authorization."
+      }
+    }
+  ]
+}

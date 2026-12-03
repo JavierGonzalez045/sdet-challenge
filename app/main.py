@@ -9,13 +9,9 @@ from typing import Annotated
 import jwt
 from fastapi import Depends, FastAPI, Header, HTTPException, Response, status
 from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
-from app.auth import (
-    create_access_token,
-    decode_access_token,
-    extract_bearer_token,
-    verify_password,
-)
+from app.auth import create_access_token, decode_access_token, verify_password
 from app.classifier import classify_transfer
 from app.config import get_settings
 from app.database import connect, initialize_database
@@ -50,47 +46,50 @@ app = FastAPI(
     title="sdet-challenge Transfer Portal",
     description=(
         "Mini-SUT de transferencias inmediatas con clasificador IA determinístico. "
-        "POST /api/v1/ai/classify-transfer es público (autenticación opcional)."
+        "POST /api/v1/ai/classify-transfer es público (autenticación opcional). "
+        "En Authorize pega solo access_token, sin el prefijo Bearer."
     ),
     version="0.1.0",
     lifespan=lifespan,
 )
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
+_bearer_auth = HTTPBearer(
+    auto_error=False,
+    scheme_name="BearerAuth",
+    bearerFormat="JWT",
+    description="Pega solo access_token, sin el prefijo Bearer.",
+)
 
-def _require_username(authorization: str | None) -> str:
-    """Obtiene el username autenticado desde el header Authorization.
 
-    @param authorization: Header Authorization completo.
-    @returns: Username del claim sub.
-    @raises HTTPException: 401 si el token falta o es inválido.
-    """
+def _unauthorized() -> HTTPException:
+    """401 uniforme cuando el Bearer falta o el JWT no valida."""
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="token inválido o ausente",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+def _username_from_token(token: str) -> str:
+    """Devuelve el claim sub de un JWT Bearer ya separado del esquema."""
     try:
-        token = extract_bearer_token(authorization)
         payload = decode_access_token(token)
-    except (ValueError, jwt.PyJWTError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="token inválido o ausente",
-        ) from exc
+    except jwt.PyJWTError as exc:
+        raise _unauthorized() from exc
     username = payload.get("sub")
     if not isinstance(username, str) or not username:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="token inválido o ausente",
-        )
+        raise _unauthorized()
     return username
 
 
 def get_current_username(
-    authorization: Annotated[str | None, Header()] = None,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer_auth)],
 ) -> str:
-    """Dependencia FastAPI que exige un JWT Bearer válido.
-
-    @param authorization: Header Authorization.
-    @returns: Username autenticado.
-    """
-    return _require_username(authorization)
+    """Exige el esquema Bearer de OpenAPI y devuelve el usuario del JWT."""
+    if credentials is None or not credentials.credentials.strip():
+        raise _unauthorized()
+    return _username_from_token(credentials.credentials.strip())
 
 
 def _validate_idempotency_key(idempotency_key: str | None) -> str:
@@ -146,7 +145,13 @@ def health() -> dict[str, str]:
     return {"status": "ok", "database": "connected"}
 
 
-@app.post("/api/v1/auth/login", response_model=LoginResponse, tags=["auth"])
+@app.post(
+    "/api/v1/auth/login",
+    response_model=LoginResponse,
+    tags=["auth"],
+    summary="Iniciar sesión",
+    description="Devuelve access_token. En Authorize pega solo ese valor, sin el prefijo Bearer.",
+)
 def login(body: LoginRequest) -> LoginResponse:
     """Autentica un usuario y emite un JWT.
 

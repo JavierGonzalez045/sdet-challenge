@@ -12,6 +12,7 @@ pruebas de carga con Locust, AI Harness Gate, evaluaciones de IA y servidor MCP 
 - [Requisitos previos](#requisitos-previos)
 - [Instalación local](#instalación-local)
 - [Levantar el SUT](#levantar-el-sut)
+- [OpenAPI y Postman](#openapi-y-postman)
 - [Ejecutar las suites de prueba](#ejecutar-las-suites-de-prueba)
 - [Pruebas de carga (Locust)](#pruebas-de-carga-locust)
 - [AI Harness Gate y Evals de IA](#ai-harness-gate-y-evals-de-ia)
@@ -28,6 +29,7 @@ pruebas de carga con Locust, AI Harness Gate, evaluaciones de IA y servidor MCP 
 ```text
 sdet-challenge/
 ├── app/                   # Mini-SUT (FastAPI, SQLite WAL, JWT, Decimal, clasificador IA y UI)
+├── postman/               # Colección y environment para importar en Postman
 ├── e2e/                   # Reto 2: Playwright + TypeScript (POM + Utils, API + SQLite)
 │   ├── pages/             # Page Objects — solo locators
 │   ├── utils/             # Acciones de alto nivel + money/db/api
@@ -89,10 +91,10 @@ cd sdet-challenge
 **2. Setup completo** (Python + `.venv` + `pip install -e .` + `e2e` npm + Chromium).
 Elige el binario de Python por ti y **activa el venv al terminar**:
 
-| SO | Comando |
-| -- | ------- |
-| macOS / Linux | `source scripts/setup_venv.sh` |
-| Windows (CMD o PowerShell) | `scripts\setup_venv.cmd` |
+| SO                         | Comando                        |
+| -------------------------- | ------------------------------ |
+| macOS / Linux              | `source scripts/setup_venv.sh` |
+| Windows (CMD o PowerShell) | `scripts\setup_venv.cmd`       |
 
 > En macOS/Linux hay que usar `source` (no `sh …`): solo así el venv queda activo en tu
 > terminal. En Windows, `scripts\setup_venv.cmd` vale igual desde CMD o PowerShell y activa
@@ -141,24 +143,25 @@ python -m app --no-browser
 # mismo uvicorn, sin abrir la ventana
 ```
 
-| Variable   | Default     | Rol                                      |
-| ---------- | ----------- | ---------------------------------------- |
-| `APP_HOST` | `0.0.0.0`   | Bind de Uvicorn (todas las interfaces)   |
-| `APP_PORT` | `8000`      | Puerto de escucha                        |
-| `BASE_URL` | `http://localhost:8000` | URL de clientes y pruebas                |
+| Variable   | Default                 | Rol                                    |
+| ---------- | ----------------------- | -------------------------------------- |
+| `APP_HOST` | `0.0.0.0`               | Bind de Uvicorn (todas las interfaces) |
+| `APP_PORT` | `8000`                  | Puerto de escucha                      |
+| `BASE_URL` | `http://localhost:8000` | URL de clientes y pruebas              |
 
-> `0.0.0.0` es la dirección de *bind*, no la URL del navegador. `python -m app`
+> `0.0.0.0` es la dirección de _bind_, no la URL del navegador. `python -m app`
 > abre solo `http://localhost:8000` (o `http://localhost:<APP_PORT>` si cambias el puerto).
 > La raíz redirige a `/login`.
 
 Al iniciar crea el esquema SQLite (WAL) y los datos seed.
 
-| Ruta                              | Descripción                                                             |
-| --------------------------------- | ----------------------------------------------------------------------- |
-| `http://localhost:8000/health`    | Estado del servicio y SQLite (`{"status":"ok","database":"connected"}`) |
-| `http://localhost:8000/docs`      | Documentación OpenAPI interactiva                                       |
-| `http://localhost:8000/login`     | Pantalla de autenticación                                               |
-| `http://localhost:8000/transfers` | Portal de transferencias                                                |
+| Ruta                                 | Descripción                                                             |
+| ------------------------------------ | ----------------------------------------------------------------------- |
+| `http://localhost:8000/health`       | Estado del servicio y SQLite (`{"status":"ok","database":"connected"}`) |
+| `http://localhost:8000/docs`         | Swagger. Authorize pide solo el `access_token`, sin `Bearer`            |
+| `http://localhost:8000/openapi.json` | Contrato OpenAPI que FastAPI arma al arrancar                           |
+| `http://localhost:8000/login`        | Pantalla de autenticación                                               |
+| `http://localhost:8000/transfers`    | Portal de transferencias                                                |
 
 **Credenciales del seed (solo verificación manual):**
 
@@ -174,6 +177,28 @@ Al iniciar crea el esquema SQLite (WAL) y los datos seed.
 3. Pulsa **Enviar transferencia** y valida el toast de éxito, el débito exacto (`250.50` + comisión `0.15 %` = `0.38` → total `250.88`) y la fila en el historial.
 
 > Las pruebas automatizadas **no** usan alice/bob: cada spec siembra usuarios/cuentas con UUID.
+
+---
+
+## OpenAPI y Postman
+
+FastAPI arma el contrato al arrancar, a partir de las rutas de `app/main.py`. El setup no
+genera ningún archivo y no hay nada que borrar después: con el SUT en marcha existen
+`/docs` y `/openapi.json`.
+
+En Swagger ejecuta **Iniciar sesión**, copia `access_token` y pulsa **Authorize**. Pega
+solo el token. Swagger envía `Authorization: Bearer <token>`.
+
+La colección de Postman vive en el repo, porque los endpoints no cambian. En Postman:
+**Import → File**, los dos JSON, y elige el environment **sdet-challenge local**.
+
+| Qué         | Ruta                                                    |
+| ----------- | ------------------------------------------------------- |
+| Colección   | `postman/sdet-challenge.postman_collection.json`        |
+| Environment | `postman/sdet-challenge.local.postman_environment.json` |
+
+Ejecuta **Login** primero. El script guarda `access_token` y el resto de requests lo reutiliza.
+**Crear transferencia** manda un `Idempotency-Key` nuevo en cada envío y debita `DO-1001`.
 
 ---
 
