@@ -64,7 +64,7 @@ sdet-challenge/
 
 | Herramienta                | Versión mínima                               | Verificación                                |
 | -------------------------- | -------------------------------------------- | ------------------------------------------- |
-| Python                     | 3.12                                         | `python --version`                          |
+| Python                     | 3.12+                                        | `python3 --version` / `py -3 --version`     |
 | Node.js                    | 22+ (local e2e; la imagen Docker usa 22 LTS) | `node --version`                            |
 | Docker Engine + Compose v2 | vigente                                      | `docker version` · `docker compose version` |
 
@@ -85,24 +85,29 @@ sdet-challenge/
 git clone https://github.com/JavierGonzalez045/sdet-challenge.git sdet-challenge
 cd sdet-challenge
 
-# 2. Entorno Python (SUT, unit, evals, mcp, Locust, harness)
-python -m venv .venv
-source .venv/bin/activate    # macOS / Linux
-# .venv\Scripts\activate     # Windows PowerShell
-pip install -e .
+# 2. Entorno Python (detecta SO, elige Python >=3.12, crea .venv e instala el proyecto)
+python3 scripts/setup_venv.py          # macOS / Linux
+# py -3 scripts/setup_venv.py          # Windows (Python Launcher)
 
-# 3. Suite Playwright TypeScript (Reto 2)
+# 3. Activar el entorno (el script te imprime el comando exacto)
+source .venv/bin/activate              # macOS / Linux
+# .\.venv\Scripts\Activate.ps1         # Windows PowerShell
+
+# 4. Suite Playwright TypeScript (Reto 2)
 cd e2e
 npm install
 npx playwright install chromium
 cd ..
 ```
 
-> **Variables de entorno:** El proyecto carga automáticamente `.env` si existe o usa `.env.example` como
-> fallback. Para personalizar valores (JWT, rutas, SLOs) copia el archivo: `cp .env.example .env`.
+> **`scripts/setup_venv.py`:** un solo archivo para macOS, Linux y Windows. Detecta el SO, busca el
+> Python `>=3.12` más reciente (aunque en tu Mac solo exista `python3` 3.9 del sistema), intenta
+> instalarlo con Homebrew / winget / apt si falta, crea `.venv` y ejecuta `pip install -e .`.
+> La activación (`source` / `Activate.ps1`) debe hacerse en tu terminal después del script: un proceso
+> hijo no puede activar el entorno de la shell padre.
 >
-> **Windows:** reemplaza `source .venv/bin/activate` por `.venv\Scripts\activate` y
-> `cp` por `copy` en los comandos de shell.
+> **Variables de entorno:** el proyecto carga `.env` si existe o usa `.env.example` como fallback.
+> Para personalizar valores: `cp .env.example .env` (Windows: `copy .env.example .env`).
 
 Con estos pasos el entorno queda listo para levantar el SUT y ejecutar todas las suites.
 Los comandos de las secciones siguientes asumen que el entorno virtual ya está activo.
