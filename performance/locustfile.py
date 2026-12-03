@@ -16,6 +16,7 @@ from performance.reporting.console_report import (
     start_live_reporter,
     stop_live_reporter,
 )
+from performance.reporting.csv_guard import install_csv_shutdown_guard
 from performance.reporting.slo_gate import build_summary
 from performance.tasks.banking_tasks import (
     STATE,
@@ -26,6 +27,7 @@ from performance.tasks.banking_tasks import (
 from tests.config import get_test_settings
 
 logger = logging.getLogger(__name__)
+install_csv_shutdown_guard()
 ACTIVE_PROFILE = get_active_profile()
 
 

@@ -1,6 +1,8 @@
 """Pruebas unitarias de auth, database, services y classifier."""
 
 from __future__ import annotations
+import os
+import sqlite3
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
@@ -203,3 +205,44 @@ def test_classifier_layers() -> None:
     assert utilities.category == "UTILITIES" and utilities.risk_level == "LOW"
     assert medium.risk_level == "MEDIUM"
     ClassifyTransferResponse.model_validate(blocked.model_dump())
+
+
+def _open_fds() -> int:
+    """Cuenta los descriptores abiertos del proceso."""
+    return len(os.listdir("/dev/fd"))
+
+
+def test_with_connect_cierra_el_descriptor(db_path: Path, settings: AppSettings) -> None:
+    """Cientos de `with connect()` no acumulan file descriptors."""
+    before = _open_fds()
+    for _ in range(200):
+        with connect(db_path=db_path, settings=settings) as conn:
+            conn.execute("SELECT 1")
+    assert _open_fds() - before < 8
+
+
+def test_with_connect_confirma_al_salir(db_path: Path, settings: AppSettings) -> None:
+    """El `with` confirma la escritura y deja la fila visible."""
+    with connect(db_path=db_path, settings=settings) as conn:
+        conn.execute(
+            "UPDATE accounts SET balance_cents = ? WHERE account_id = ?",
+            (1, "DO-1001"),
+        )
+    with closing(connect(db_path=db_path, settings=settings)) as conn:
+        cents = conn.execute(
+            "SELECT balance_cents FROM accounts WHERE account_id = ?",
+            ("DO-1001",),
+        ).fetchone()["balance_cents"]
+    assert cents == 1
+
+
+def test_with_connect_cierra_si_la_consulta_falla(db_path: Path, settings: AppSettings) -> None:
+    """Un error SQL también libera el descriptor."""
+    before = _open_fds()
+    for _ in range(50):
+        try:
+            with connect(db_path=db_path, settings=settings) as conn:
+                conn.execute("SELECT * FROM tabla_inexistente")
+        except sqlite3.OperationalError:
+            pass
+    assert _open_fds() - before < 8

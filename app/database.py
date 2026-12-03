@@ -82,6 +82,22 @@ def ensure_database_dir(db_path: Path) -> None:
     db_path.parent.mkdir(parents=True, exist_ok=True)
 
 
+class _ClosingConnection(sqlite3.Connection):
+    """Cierra el archivo al salir de `with`.
+
+    El context manager de sqlite3 solo hace commit o rollback. Sin este cierre,
+    cada request deja el descriptor abierto y la carga de 50 usuarios termina en
+    `OSError: Too many open files` (HTTP 500).
+    """
+
+    def __exit__(self, exc_type: object, exc: object, tb: object) -> bool | None:
+        """Confirma o revierte la transacción y cierra la conexión."""
+        try:
+            return super().__exit__(exc_type, exc, tb)
+        finally:
+            self.close()
+
+
 def connect(db_path: Path | None = None, settings: AppSettings | None = None) -> sqlite3.Connection:
     """Abre una conexión SQLite con WAL, busy_timeout y foreign_keys.
 
@@ -92,7 +108,12 @@ def connect(db_path: Path | None = None, settings: AppSettings | None = None) ->
     cfg = settings or get_settings()
     path = db_path or cfg.db_path
     ensure_database_dir(path)
-    conn = sqlite3.connect(path, timeout=5.0, check_same_thread=False)
+    conn = sqlite3.connect(
+        path,
+        timeout=5.0,
+        check_same_thread=False,
+        factory=_ClosingConnection,
+    )
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL;")
     conn.execute("PRAGMA busy_timeout=5000;")
