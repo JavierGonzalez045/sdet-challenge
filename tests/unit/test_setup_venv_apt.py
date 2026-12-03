@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 from pathlib import Path
-from scripts.setup_venv import apt_candidate_version, first_existing_file
+from scripts.setup_venv import apt_candidate_version, first_existing_file, node_dir_marker
 
 _JAMMY_MISSING = """
 python3.12:
@@ -46,6 +46,12 @@ def test_ubuntu_2404_usa_el_archivo_oficial() -> None:
 def test_policy_vacio_no_tiene_candidato() -> None:
     """Una salida vacía no se interpreta como paquete instalable."""
     assert apt_candidate_version("") is None
+
+
+def test_node_dir_marker_termina_en_lf_para_cmd() -> None:
+    """CMD descarta la última línea de `set /p` si el archivo no acaba en LF."""
+    text = node_dir_marker(r"C:\Program Files\nodejs\npm.cmd")
+    assert text == "C:\\Program Files\\nodejs\n"
 
 
 def test_first_existing_file_elige_el_primer_npm(tmp_path: Path) -> None:

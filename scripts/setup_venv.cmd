@@ -72,9 +72,28 @@ if not exist "%ACTIVATE%" (
   exit /b 1
 )
 set "NODE_DIR="
-if exist "%~dp0..\.venv\.node_dir" set /p NODE_DIR=<"%~dp0..\.venv\.node_dir"
-REM endlocal antes de activate para que PATH del venv y de Node sobrevivan en CMD.
-if defined NODE_DIR (
-  endlocal & set "PATH=%NODE_DIR%;%PATH%" & call "%~dp0..\.venv\Scripts\activate.bat" & echo [setup] OK venv activo & exit /b 0
+if exist "%~dp0..\.venv\.node_dir" (
+  for /f "usebackq delims=" %%N in ("%~dp0..\.venv\.node_dir") do set "NODE_DIR=%%N"
 )
-endlocal & call "%~dp0..\.venv\Scripts\activate.bat" & echo [setup] OK venv activo & exit /b 0
+REM Esta linea va fuera de parentesis: el PATH de Windows trae "Program Files (x86)"
+REM y ese ")" cortaria el bloque. Node se antepone despues de activate.bat porque,
+REM si el venv ya estaba activo, activate restaura el PATH viejo y se lleva npm.
+endlocal & set "NODE_DIR=%NODE_DIR%" & call "%ACTIVATE%" & call :prepend_node
+if errorlevel 1 goto :npm_missing
+echo [setup] OK venv activo
+if defined NODE_DIR echo [setup] npm: %NODE_DIR%
+exit /b 0
+
+:npm_missing
+echo [setup] X npm no quedo en PATH. Abre una terminal nueva y repite scripts\setup_venv.cmd
+exit /b 1
+
+:prepend_node
+where npm >nul 2>&1
+if not errorlevel 1 exit /b 0
+if not defined NODE_DIR exit /b 1
+set "PATH=%NODE_DIR%;%PATH%"
+if defined _OLD_VIRTUAL_PATH set "_OLD_VIRTUAL_PATH=%NODE_DIR%;%_OLD_VIRTUAL_PATH%"
+where npm >nul 2>&1
+if errorlevel 1 exit /b 1
+exit /b 0

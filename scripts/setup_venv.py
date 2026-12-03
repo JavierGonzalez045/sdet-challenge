@@ -7,7 +7,7 @@ import platform
 import shutil
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Final
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
@@ -440,13 +440,18 @@ def find_npm() -> str | None:
     return first_existing_file(windows_npm_candidates())
 
 
+def node_dir_marker(npm: str) -> str:
+    """Carpeta de Node con LF final. Sin ese salto, `set /p` de CMD no lee nada."""
+    return f"{PureWindowsPath(npm).parent}\n"
+
+
 def _remember_node_dir(npm: str) -> None:
     """Guarda la carpeta de Node para que el launcher de CMD la ponga en PATH."""
     if sys.platform != "win32":
         return
     marker = VENV_DIR / ".node_dir"
     marker.parent.mkdir(parents=True, exist_ok=True)
-    marker.write_text(str(Path(npm).parent), encoding="utf-8", newline="\n")
+    marker.write_text(node_dir_marker(npm), encoding="utf-8", newline="\n")
 
 
 def _expose_node_on_path(npm: str) -> None:
