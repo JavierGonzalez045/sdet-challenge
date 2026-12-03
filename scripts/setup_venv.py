@@ -411,6 +411,85 @@ def install_project(family: str) -> int:
     return code
 
 
+def first_existing_file(candidates: list[Path]) -> str | None:
+    """Devuelve la primera ruta que existe."""
+    for path in candidates:
+        if path.is_file():
+            return str(path)
+    return None
+
+
+def windows_npm_candidates() -> list[Path]:
+    """Rutas habituales de npm cuando el PATH de CMD todavía no se actualizó."""
+    roots = [
+        os.environ.get("ProgramFiles", ""),
+        os.environ.get("ProgramFiles(x86)", ""),
+        str(Path(os.environ.get("LOCALAPPDATA", "")) / "Programs"),
+    ]
+    names = ("npm.cmd", "npm.exe")
+    return [Path(root) / "nodejs" / name for root in roots if root for name in names]
+
+
+def find_npm() -> str | None:
+    """Localiza npm en PATH o, en Windows, en la carpeta de instalación de Node."""
+    found = shutil.which("npm")
+    if found:
+        return found
+    if sys.platform != "win32":
+        return None
+    return first_existing_file(windows_npm_candidates())
+
+
+def _remember_node_dir(npm: str) -> None:
+    """Guarda la carpeta de Node para que el launcher de CMD la ponga en PATH."""
+    if sys.platform != "win32":
+        return
+    marker = VENV_DIR / ".node_dir"
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(str(Path(npm).parent), encoding="utf-8", newline="\n")
+
+
+def _install_node_windows() -> int:
+    """Instala Node.js LTS (22 o superior) con winget."""
+    winget = shutil.which("winget")
+    if winget is None:
+        return _die("winget no está disponible. No se pudo instalar Node.js.")
+    _log("info", "Instalando Node.js LTS con winget…")
+    code = _run(
+        [
+            winget,
+            "install",
+            "-e",
+            "--id",
+            "OpenJS.NodeJS.LTS",
+            "--accept-package-agreements",
+            "--accept-source-agreements",
+        ]
+    )
+    if find_npm() is not None:
+        _log("ok", "Node.js disponible")
+        return 0
+    return code or 1
+
+
+def _ensure_npm(family: str) -> str | None:
+    """Devuelve npm. En Windows lo instala si falta; en macOS no toca un Node ya presente."""
+    npm = find_npm()
+    if npm is None and family == "windows":
+        if _install_node_windows() != 0:
+            return None
+        npm = find_npm()
+    if npm is None:
+        _log(
+            "warn",
+            "npm no está en PATH. Instala Node.js 22+ y vuelve a ejecutar el setup.",
+            err=True,
+        )
+        return None
+    _remember_node_dir(npm)
+    return npm
+
+
 def _install_playwright_chromium(npm: str) -> int:
     """Descarga Chromium de Playwright. En macOS no instala paquetes del sistema."""
     code = _run(
@@ -442,15 +521,9 @@ def install_e2e(family: str) -> int:
     _log("step", "Suite Playwright (e2e/)")
     if not (E2E_DIR / "package.json").is_file():
         return _die(f"No se encontró {E2E_DIR / 'package.json'}")
-    npm = shutil.which("npm")
+    npm = _ensure_npm(family)
     if npm is None:
-        _log(
-            "warn",
-            "npm no está en PATH. Instala Node.js 22+ y reintenta, o corre "
-            "`cd e2e && npm install && npx playwright install chromium`.",
-            err=True,
-        )
-        return 0
+        return 1 if family == "windows" else 0
     if _run([npm, "install"], cwd=E2E_DIR, quiet=True) != 0:
         return _die("Falló `npm install` en e2e/")
     _log("ok", "node_modules listo")

@@ -1,7 +1,8 @@
 """Parser de `apt-cache policy` usado al instalar Python 3.12 en Ubuntu/WSL."""
 
 from __future__ import annotations
-from scripts.setup_venv import apt_candidate_version
+from pathlib import Path
+from scripts.setup_venv import apt_candidate_version, first_existing_file
 
 _JAMMY_MISSING = """
 python3.12:
@@ -45,3 +46,12 @@ def test_ubuntu_2404_usa_el_archivo_oficial() -> None:
 def test_policy_vacio_no_tiene_candidato() -> None:
     """Una salida vacía no se interpreta como paquete instalable."""
     assert apt_candidate_version("") is None
+
+
+def test_first_existing_file_elige_el_primer_npm(tmp_path: Path) -> None:
+    """Si npm no está en PATH, se usa el primer ejecutable que sí existe."""
+    missing = tmp_path / "missing" / "npm.cmd"
+    present = tmp_path / "nodejs" / "npm.cmd"
+    present.parent.mkdir()
+    present.write_text("", encoding="utf-8")
+    assert first_existing_file([missing, present]) == str(present)

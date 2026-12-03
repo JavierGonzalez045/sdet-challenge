@@ -71,5 +71,10 @@ if not exist "%ACTIVATE%" (
   echo [setup] X No se encontro %ACTIVATE%
   exit /b 1
 )
-REM endlocal antes de activate para que PATH del venv sobreviva en la sesion CMD.
+set "NODE_DIR="
+if exist "%~dp0..\.venv\.node_dir" set /p NODE_DIR=<"%~dp0..\.venv\.node_dir"
+REM endlocal antes de activate para que PATH del venv y de Node sobrevivan en CMD.
+if defined NODE_DIR (
+  endlocal & set "PATH=%NODE_DIR%;%PATH%" & call "%~dp0..\.venv\Scripts\activate.bat" & echo [setup] OK venv activo & exit /b 0
+)
 endlocal & call "%~dp0..\.venv\Scripts\activate.bat" & echo [setup] OK venv activo & exit /b 0
