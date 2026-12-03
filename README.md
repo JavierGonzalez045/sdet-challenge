@@ -44,7 +44,7 @@ sdet-challenge/
 │   └── unit/              # Pruebas unitarias (money, núcleo SUT y reglas AST del gate)
 ├── performance/           # Reto 3: Locust + SLO gate + integridad SQLite
 │   ├── locustfile.py      # Entrypoint Locust (ensambla perfil, User y hooks)
-│   ├── run_load_test.py   # Lanzador headless (TARGET_HOST, LOCUST_*, LOAD_PROFILE)
+│   ├── run_load_test.py   # Lanzador headless; arranca el SUT local si /health no responde
 │   ├── verify_integrity.py
 │   ├── profiles/          # Mezclas de tráfico (default 65/25/5/5, smoke, …)
 │   ├── tasks/             # Acciones HTTP con pesos dinámicos
@@ -265,10 +265,22 @@ pytest tests/mcp -v
 
 ## Pruebas de carga (Locust)
 
-Requiere el SUT levantado previamente (`python -m app`).
+`python performance/run_load_test.py` comprueba `GET /health` en `TARGET_HOST` antes de Locust.
+
+- Si ya responde, usa ese SUT y lo deja corriendo al terminar.
+- Si no responde y el host es local (`localhost`, `127.0.0.1` o `::1`), levanta
+  `python -m app --host 127.0.0.1 --port <puerto> --no-browser` como proceso hijo,
+  espera `/health` y apaga solo ese proceso al acabar. El log queda en `reports/sut-load.log`.
+- Si el host no es local y `/health` no responde, el lanzador termina con exit code `1`
+  y no arranca otro SUT. En Docker el servicio `sut` ya está healthy y `TARGET_HOST`
+  es `http://sut:8000`, así que el lanzador lo reutiliza.
+
+El comando directo `locust -f performance/locustfile.py` no gestiona el SUT: hay que
+tenerlo arriba antes (`python -m app`).
 
 ```bash
-# Aceptación / CI — perfil default 65/25/5/5 (requisito del enunciado)
+# Aceptación / CI — perfil default 65/25/5/5 (requisito del enunciado).
+# Arranca el SUT local si http://localhost:8000/health no responde.
 python performance/run_load_test.py
 
 # Demo corta — mismas variables del enunciado; la mezcla NO cambia (sigue 65/25/5/5)
@@ -277,7 +289,8 @@ LOCUST_USERS=5 LOCUST_SPAWN_RATE=5 LOCUST_RUN_TIME=15s python performance/run_lo
 # Perfil alternativo (extensión; mezcla distinta). LOCUST_* explícitas siguen ganando
 LOAD_PROFILE=smoke python performance/run_load_test.py
 
-# Equivalente directo (el hook @events.quitting evalúa SLOs e integridad financiera)
+# Equivalente directo. No arranca el SUT: hace falta `python -m app` antes.
+# El hook @events.quitting evalúa SLOs e integridad financiera.
 locust -f performance/locustfile.py --headless \
   --host http://localhost:8000 \
   -u 50 -r 5 -t 60s \

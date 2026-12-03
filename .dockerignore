@@ -12,9 +12,10 @@ venv/
 .git/
 .gitignore
 
-# Bases de datos y datos locales
+# Bases de datos y datos locales.
+# Solo la carpeta de la raíz: performance/data/ entra en la imagen.
 *.db*
-data/
+/data/
 
 # Reportes generados (el bind mount los crea en runtime)
 reports/*

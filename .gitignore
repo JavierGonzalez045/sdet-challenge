@@ -17,9 +17,10 @@ __pycache__/
 dist/
 build/
 
-# Base de datos SQLite (incluye -wal y -shm)
+# Base de datos SQLite (incluye -wal y -shm).
+# Solo la carpeta de la raíz: performance/data/ es código y debe versionarse.
 *.db*
-data/
+/data/
 
 # Secretos de entorno
 .env

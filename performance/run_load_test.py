@@ -17,6 +17,7 @@ from performance.profiles.workloads import (  # noqa: E402
     resolve_runtime_shape,
 )
 from performance.reporting.console_report import print_cancelled, print_opening_banner  # noqa: E402
+from performance.sut_process import SutHandle, ensure_sut, stop_sut  # noqa: E402
 from tests.config import TestSettings, get_test_settings  # noqa: E402
 
 LOCUSTFILE = Path(__file__).resolve().parent / "locustfile.py"
@@ -25,6 +26,7 @@ _STOP_GRACE_SEC = 5.0
 _TERM_GRACE_SEC = 3.0
 _POLL_SEC = 0.25
 _active_proc: subprocess.Popen[Any] | None = None
+_active_sut: SutHandle | None = None
 
 
 def _reports_dir() -> Path:
@@ -72,7 +74,16 @@ def build_env(settings: TestSettings, *, profile_name: str) -> dict[str, str]:
     env["DATABASE_PATH"] = settings.database_path
     env["LOAD_PROFILE"] = profile_name
     env["LOCUST_BANNER_PRINTED"] = "1"
+    _prepend_repo_pythonpath(env)
     return env
+
+
+def _prepend_repo_pythonpath(env: dict[str, str]) -> None:
+    """Antepone la raíz del repo a PYTHONPATH para que Locust importe performance."""
+    root = str(REPO_ROOT)
+    current = [part for part in env.get("PYTHONPATH", "").split(os.pathsep) if part]
+    if root not in current:
+        env["PYTHONPATH"] = os.pathsep.join([root, *current])
 
 
 def _effective_settings() -> tuple[TestSettings, str]:
@@ -133,12 +144,22 @@ def _cancel(proc: subprocess.Popen[Any]) -> int:
     return _SIGINT_EXIT
 
 
-def main() -> int:
-    """Ejecuta Locust y propaga su código de salida."""
+def _watch_until_exit(proc: subprocess.Popen[Any], stop_requested: list[bool]) -> int:
+    """Espera a Locust y cancela la corrida si llega SIGINT o SIGTERM."""
+    while True:
+        if stop_requested[0]:
+            return _cancel(proc)
+        try:
+            code = _wait(proc, _POLL_SEC)
+        except KeyboardInterrupt:
+            return _cancel(proc)
+        if code is not None:
+            return code
+
+
+def _run_locust(settings: TestSettings, profile_name: str) -> int:
+    """Lanza Locust en su propia sesión y propaga su código de salida."""
     global _active_proc
-    settings, profile_name = _effective_settings()
-    print_opening_banner(settings, profile=get_active_profile())
-    # Sesión propia: Ctrl+C llega al launcher; nosotros paramos el hijo.
     proc = subprocess.Popen(  # noqa: S603
         build_command(settings),
         shell=False,
@@ -147,26 +168,17 @@ def main() -> int:
         start_new_session=True,
     )
     _active_proc = proc
-    stop_requested = False
+    stop_requested = [False]
 
     def _on_signal(_signum: int, _frame: Any) -> None:
-        nonlocal stop_requested
-        stop_requested = True
+        stop_requested[0] = True
 
     previous_int = signal.getsignal(signal.SIGINT)
     previous_term = signal.getsignal(signal.SIGTERM)
     signal.signal(signal.SIGINT, _on_signal)
     signal.signal(signal.SIGTERM, _on_signal)
     try:
-        while True:
-            if stop_requested:
-                return _cancel(proc)
-            try:
-                code = _wait(proc, _POLL_SEC)
-            except KeyboardInterrupt:
-                return _cancel(proc)
-            if code is not None:
-                return code
+        return _watch_until_exit(proc, stop_requested)
     except KeyboardInterrupt:
         return _cancel(proc)
     finally:
@@ -175,11 +187,29 @@ def main() -> int:
         signal.signal(signal.SIGTERM, previous_term)
 
 
+def main() -> int:
+    """Asegura el SUT local, ejecuta Locust y apaga solo el proceso que arrancó."""
+    global _active_sut
+    settings, profile_name = _effective_settings()
+    print_opening_banner(settings, profile=get_active_profile())
+    try:
+        _active_sut = ensure_sut(settings.target_host, REPO_ROOT)
+    except RuntimeError as exc:
+        print(f"[load] {exc}", flush=True)
+        return 1
+    try:
+        return _run_locust(settings, profile_name)
+    finally:
+        stop_sut(_active_sut)
+        _active_sut = None
+
+
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
     except KeyboardInterrupt:
         if _active_proc is not None:
             _stop_locust(_active_proc)
+        stop_sut(_active_sut)
         print_cancelled()
         raise SystemExit(_SIGINT_EXIT) from None
