@@ -45,13 +45,16 @@ def pids_from_lsof(stdout: str, own_pid: int) -> set[int]:
     return pids
 
 
+_LISTENING_STATES = frozenset({"LISTENING", "ESCUCHANDO"})
+
+
 def pids_from_netstat(stdout: str, port: int, own_pid: int) -> set[int]:
-    """Extrae PIDs en LISTENING cuyo extremo local termina en el puerto."""
+    """Extrae PIDs en escucha cuyo extremo local termina en el puerto."""
     suffix = f":{port}"
     pids: set[int] = set()
     for line in stdout.splitlines():
         parts = line.split()
-        if len(parts) < 5 or parts[3].upper() != "LISTENING":
+        if len(parts) < 5 or parts[3].upper() not in _LISTENING_STATES:
             continue
         if parts[1].endswith(suffix) and parts[4].isdigit():
             pids.add(int(parts[4]))
@@ -63,9 +66,16 @@ def _listener_pids(port: int) -> set[int]:
     """PIDs que escuchan el puerto TCP, en cualquier interfaz."""
     if sys.platform == "win32":
         proc = _run(["netstat", "-ano", "-p", "tcp"])
-        return pids_from_netstat(proc.stdout, port, os.getpid())
+        return pids_from_netstat(_output(proc), port, os.getpid())
     proc = _run(["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"])
-    return pids_from_lsof(proc.stdout, os.getpid())
+    return pids_from_lsof(_output(proc), os.getpid())
+
+
+def _capture_encoding() -> str:
+    """OEM en Windows: netstat escribe la página de la consola, no UTF-8."""
+    if sys.platform == "win32":
+        return "oem"
+    return "utf-8"
 
 
 def _run(argv: list[str]) -> subprocess.CompletedProcess[str]:
@@ -75,17 +85,24 @@ def _run(argv: list[str]) -> subprocess.CompletedProcess[str]:
         shell=False,
         capture_output=True,
         text=True,
+        encoding=_capture_encoding(),
+        errors="replace",
         check=False,
     )
+
+
+def _output(proc: subprocess.CompletedProcess[str]) -> str:
+    """Texto de stdout, vacío si el comando no devolvió nada."""
+    return proc.stdout or ""
 
 
 def _command(pid: int) -> str:
     """Línea de comando del proceso, en minúsculas."""
     if sys.platform == "win32":
         proc = _run(["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"])
-        return proc.stdout.lower()
+        return _output(proc).lower()
     proc = _run(["ps", "-o", "command=", "-p", str(pid)])
-    return proc.stdout.lower()
+    return _output(proc).lower()
 
 
 def _is_app_process(pid: int) -> bool:
@@ -112,7 +129,7 @@ def _ppid(pid: int) -> int | None:
     if sys.platform == "win32":
         return None
     proc = _run(["ps", "-o", "ppid=", "-p", str(pid)])
-    text = proc.stdout.strip()
+    text = _output(proc).strip()
     return int(text) if text.isdigit() else None
 
 

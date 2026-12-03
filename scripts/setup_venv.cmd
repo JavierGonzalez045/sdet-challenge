@@ -8,13 +8,13 @@ set "ACTIVATE=%~dp0..\.venv\Scripts\activate.bat"
 set "SETUP_ACTIVATE=1"
 
 if not exist "%ENGINE%" (
-  echo [setup] ✗ No se encontro %ENGINE%
+  echo [setup] X No se encontro %ENGINE%
   exit /b 1
 )
 
 where py >nul 2>&1
 if %ERRORLEVEL%==0 (
-  echo [setup] · Arrancando engine con py -3
+  echo [setup] - Arrancando engine con py -3
   py -3 "%ENGINE%"
   if errorlevel 1 exit /b %ERRORLEVEL%
   goto :activate
@@ -22,7 +22,7 @@ if %ERRORLEVEL%==0 (
 
 where python >nul 2>&1
 if %ERRORLEVEL%==0 (
-  echo [setup] · Arrancando engine con python
+  echo [setup] - Arrancando engine con python
   python "%ENGINE%"
   if errorlevel 1 exit /b %ERRORLEVEL%
   goto :activate
@@ -30,22 +30,22 @@ if %ERRORLEVEL%==0 (
 
 where python3 >nul 2>&1
 if %ERRORLEVEL%==0 (
-  echo [setup] · Arrancando engine con python3
+  echo [setup] - Arrancando engine con python3
   python3 "%ENGINE%"
   if errorlevel 1 exit /b %ERRORLEVEL%
   goto :activate
 )
 
-echo [setup] · No hay Python en PATH. Intentando winget...
+echo [setup] - No hay Python en PATH. Intentando winget...
 where winget >nul 2>&1
 if not %ERRORLEVEL%==0 (
-  echo [setup] ✗ No hay winget. Instala Python 3.12+ desde https://www.python.org/downloads/
+  echo [setup] X No hay winget. Instala Python 3.12+ desde https://www.python.org/downloads/
   exit /b 1
 )
 
 winget install -e --id Python.Python.3.12 --accept-package-agreements --accept-source-agreements
 if errorlevel 1 (
-  echo [setup] ✗ Fallo la instalacion de Python con winget.
+  echo [setup] X Fallo la instalacion de Python con winget.
   exit /b 1
 )
 
@@ -63,13 +63,13 @@ if %ERRORLEVEL%==0 (
   goto :activate
 )
 
-echo [setup] ✗ Python instalado, pero no visible en PATH. Reabre la terminal.
+echo [setup] X Python instalado, pero no visible en PATH. Reabre la terminal.
 exit /b 1
 
 :activate
 if not exist "%ACTIVATE%" (
-  echo [setup] ✗ No se encontro %ACTIVATE%
+  echo [setup] X No se encontro %ACTIVATE%
   exit /b 1
 )
 REM endlocal antes de activate para que PATH del venv sobreviva en la sesion CMD.
-endlocal & call "%~dp0..\.venv\Scripts\activate.bat" & echo [setup] ✓ venv activo & exit /b 0
+endlocal & call "%~dp0..\.venv\Scripts\activate.bat" & echo [setup] OK venv activo & exit /b 0

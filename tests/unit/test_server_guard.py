@@ -21,3 +21,16 @@ def test_netstat_keeps_only_listeners_on_the_target_port() -> None:
         ]
     )
     assert pids_from_netstat(stdout, port=8000, own_pid=222) == {111}
+
+
+def test_netstat_spanish_windows_uses_escuchando() -> None:
+    """Windows en español marca la escucha como ESCUCHANDO, no LISTENING."""
+    stdout = "\n".join(
+        [
+            "  Proto  Dirección local   Dirección remota   Estado       PID",
+            "  TCP    127.0.0.1:8000    0.0.0.0:0          ESCUCHANDO   111",
+            "  TCP    0.0.0.0:8000      0.0.0.0:0          ESCUCHANDO   222",
+            "  TCP    0.0.0.0:80        0.0.0.0:0          ESCUCHANDO   333",
+        ]
+    )
+    assert pids_from_netstat(stdout, port=8000, own_pid=222) == {111}
