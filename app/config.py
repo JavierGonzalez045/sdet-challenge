@@ -71,6 +71,16 @@ class AppSettings(BaseSettings):
         default="http://localhost:8000",
         description="URL base del SUT para pruebas y clientes internos.",
     )
+    app_host: str = Field(
+        default="0.0.0.0",
+        description="Host de bind de Uvicorn (APP_HOST).",
+    )
+    app_port: int = Field(
+        default=8000,
+        ge=1,
+        le=65535,
+        description="Puerto de bind de Uvicorn (APP_PORT).",
+    )
 
     @property
     def db_path(self) -> Path:

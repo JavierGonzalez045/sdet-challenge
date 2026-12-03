@@ -115,8 +115,24 @@ manuales en el navegador. La suite `e2e/` puede arrancarlo sola con `webServer` 
 Playwright si `/health` no responde.
 
 ```bash
-uvicorn app.main:app --host 0.0.0.0 --port 8000
+# Comando corto (host/puerto desde .env → APP_HOST / APP_PORT)
+python -m app
+# equivalente: sdet-sut
+
+# Overrides opcionales (ganan sobre el .env)
+python -m app --port 8080
+python -m app --host 127.0.0.1 --port 9000
+python -m app --reload          # recarga en desarrollo
 ```
+
+| Variable   | Default     | Rol                                      |
+| ---------- | ----------- | ---------------------------------------- |
+| `APP_HOST` | `0.0.0.0`   | Bind de Uvicorn (todas las interfaces)   |
+| `APP_PORT` | `8000`      | Puerto de escucha                        |
+| `BASE_URL` | `http://localhost:8000` | URL para abrir en el navegador / clientes |
+
+> `0.0.0.0` es la dirección de *bind*, no la URL del navegador. Abre
+> `http://localhost:8000` (o el `BASE_URL` de tu `.env`).
 
 Al iniciar crea el esquema SQLite (WAL) y los datos seed.
 
@@ -202,7 +218,7 @@ pytest tests/mcp -v
 
 ## Pruebas de carga (Locust)
 
-Requiere el SUT levantado previamente (`uvicorn app.main:app --host 0.0.0.0 --port 8000`).
+Requiere el SUT levantado previamente (`python -m app`).
 
 ```bash
 # Aceptación / CI — perfil default 65/25/5/5 (requisito del enunciado)
@@ -390,7 +406,7 @@ No hace falta un tenancy Oracle para validar el Reto 4 en local.
 Todas las variables parametrizables y sus valores por defecto están documentados en
 [`.env.example`](.env.example) (raíz) y [`e2e/.env.example`](e2e/.env.example), agrupados en:
 
-- **API y BD:** `BASE_URL`, `TARGET_HOST`, `DATABASE_PATH`
+- **API y BD:** `BASE_URL`, `TARGET_HOST`, `APP_HOST`, `APP_PORT`, `DATABASE_PATH`
 - **JWT:** `JWT_SECRET_KEY`, `JWT_EXPIRATION_MINUTES`, `JWT_ALGORITHM`
 - **Negocio:** `TRANSFER_MIN_AMOUNT`, `TRANSFER_MAX_AMOUNT`, `TRANSFER_FEE_RATE`
 - **SLOs:** `SLO_P95_LATENCY_MS`, `SLO_MAX_ERROR_RATE_PCT`, `SLO_MIN_AI_ACCURACY`, `SLO_MAX_AI_LATENCY_MS`

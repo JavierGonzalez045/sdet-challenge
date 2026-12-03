@@ -24,6 +24,9 @@ dependencies = [
     "mcp>=1.2,<2",
 ]
 
+[project.scripts]
+sdet-sut = "app.__main__:main"
+
 [tool.setuptools.packages.find]
 include = ["app*", "tests*", "performance*", "mcp_server*", "scripts*"]
 
@@ -55,6 +58,8 @@ no-lines-before = ["standard-library", "third-party", "first-party", "local-fold
 "tests/conftest.py" = ["S101", "S105"]
 # "bearer" no es un secreto; S105 es un falso positivo sobre token_type
 "app/schemas.py" = ["S105"]
+# 0.0.0.0 es el default local deliberado de APP_HOST (SUT de laboratorio)
+"app/config.py" = ["S104"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
