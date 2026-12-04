@@ -51,6 +51,7 @@ app = FastAPI(
     ),
     version="0.1.0",
     lifespan=lifespan,
+    telemetry={"tracing": False, "metrics": False, "logs": False},
 )
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
