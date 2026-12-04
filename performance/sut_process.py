@@ -181,7 +181,12 @@ def _failure_detail(handle: SutHandle) -> str:
     return f"el SUT no llegó a /health. Log ({handle.log_path}):\n{tail}"
 
 
-def ensure_sut(target_host: str, repo_root: Path) -> SutHandle | None:
+def ensure_sut(
+    target_host: str,
+    repo_root: Path,
+    *,
+    stop_after: bool = True,
+) -> SutHandle | None:
     """Reutiliza el SUT si /health responde; si no, lo arranca en local."""
     if sut_is_healthy(target_host):
         print(f"[load] SUT ya responde en {target_host}", flush=True)
@@ -190,8 +195,11 @@ def ensure_sut(target_host: str, repo_root: Path) -> SutHandle | None:
         raise RuntimeError(f"el SUT no responde en {target_host}")
     print(f"[load] Levantando SUT en {target_host}", flush=True)
     handle = _spawn(target_host, repo_root)
-    if _wait_healthy(target_host, handle):
+    if not _wait_healthy(target_host, handle):
+        stop_sut(handle)
+        raise RuntimeError(_failure_detail(handle))
+    if stop_after:
         print("[load] SUT listo; se apaga al terminar la carga", flush=True)
-        return handle
-    stop_sut(handle)
-    raise RuntimeError(_failure_detail(handle))
+    else:
+        print("[load] SUT listo; queda corriendo", flush=True)
+    return handle

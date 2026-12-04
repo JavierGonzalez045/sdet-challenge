@@ -261,6 +261,7 @@ def _shape_source(env_key: str, profile_value: int | str | None) -> str:
 def print_opening_banner(
     settings: TestSettings | None = None,
     profile: WorkloadProfile | None = None,
+    host: str | None = None,
 ) -> None:
     """Imprime el banner inicial con los parámetros de la corrida (estilo k6)."""
     cfg = settings or get_test_settings()
@@ -270,7 +271,7 @@ def print_opening_banner(
     run_src = _shape_source("LOCUST_RUN_TIME", active.run_time)
     rows = [
         ("execution", "local / headless"),
-        ("host", cfg.target_host),
+        ("host", host or cfg.target_host),
         ("users", f"{cfg.locust_users}  [{users_src}]"),
         ("spawn_rate", f"{cfg.locust_spawn_rate}/s  [{spawn_src}]"),
         ("run_time", f"{cfg.locust_run_time}  [{run_src}]"),

@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 import os
 import signal
+from pathlib import Path
 from typing import Any
 from locust import HttpUser, between, events
 from locust.env import Environment
@@ -18,6 +19,7 @@ from performance.reporting.console_report import (
 )
 from performance.reporting.csv_guard import install_csv_shutdown_guard
 from performance.reporting.slo_gate import build_summary
+from performance.sut_process import SutHandle, ensure_sut, locust_target_host, sut_is_healthy
 from performance.tasks.banking_tasks import (
     STATE,
     ReplayRecord,
@@ -29,6 +31,8 @@ from tests.config import get_test_settings
 logger = logging.getLogger(__name__)
 install_csv_shutdown_guard()
 ACTIVE_PROFILE = get_active_profile()
+REPO_ROOT = Path(__file__).resolve().parents[1]
+_started_sut: SutHandle | None = None
 
 
 class BankingUser(HttpUser):
@@ -72,14 +76,26 @@ def _install_interrupt_cleanup() -> None:
     )
 
 
+def _prepare_target(environment: Environment) -> str:
+    """En Windows apunta a 127.0.0.1 y levanta el SUT local si /health no responde."""
+    global _started_sut
+    settings = get_test_settings()
+    pinned = locust_target_host(environment.host or settings.target_host)
+    environment.host = pinned
+    if not sut_is_healthy(pinned):
+        _started_sut = ensure_sut(pinned, REPO_ROOT, stop_after=False)
+    return pinned
+
+
 @events.test_start.add_listener
 def _on_test_start(environment: Environment, **_kwargs: object) -> None:
     """Aprovisiona identidades de carga y captura saldos iniciales antes del tráfico."""
     if _is_worker(environment):
         return
+    pinned = _prepare_target(environment)
     settings = get_test_settings()
     if os.environ.get("LOCUST_BANNER_PRINTED") != "1":
-        print_opening_banner(settings, profile=ACTIVE_PROFILE)
+        print_opening_banner(settings, profile=ACTIVE_PROFILE, host=pinned)
     runner = environment.runner
     pool_size = int(runner.target_user_count) if runner is not None else 0
     if pool_size < 1:
