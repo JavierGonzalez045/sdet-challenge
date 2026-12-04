@@ -13,6 +13,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from performance.data.provision import provision_pool  # noqa: E402
 from performance.profiles.workloads import (  # noqa: E402
     get_active_profile,
     resolve_runtime_shape,
@@ -21,6 +22,7 @@ from performance.reporting.console_report import print_cancelled, print_opening_
 from performance.sut_process import (  # noqa: E402
     SutHandle,
     ensure_sut,
+    locust_target_host,
     signal_process_group,
     stop_sut,
 )
@@ -208,16 +210,28 @@ def _run_locust(settings: TestSettings, profile_name: str) -> int:
         signal.signal(signal.SIGTERM, previous_term)
 
 
+def _open_run(settings: TestSettings) -> None:
+    """Deja el SUT arriba y el pool creado antes de que Locust empiece a medir."""
+    global _active_sut
+    _active_sut = ensure_sut(settings.target_host, REPO_ROOT)
+    provision_pool(settings.locust_users)
+
+
 def main() -> int:
     """Asegura el SUT local, ejecuta Locust y apaga solo el proceso que arrancó."""
     global _active_sut
     apply_cli_overrides()
     settings, profile_name = _effective_settings()
+    settings = settings.model_copy(
+        update={"target_host": locust_target_host(settings.target_host)}
+    )
     print_opening_banner(settings, profile=get_active_profile())
     try:
-        _active_sut = ensure_sut(settings.target_host, REPO_ROOT)
-    except RuntimeError as exc:
+        _open_run(settings)
+    except (RuntimeError, ValueError) as exc:
         print(f"[load] {exc}", flush=True)
+        stop_sut(_active_sut)
+        _active_sut = None
         return 1
     try:
         return _run_locust(settings, profile_name)

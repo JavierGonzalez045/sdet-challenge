@@ -124,15 +124,21 @@ def _taskkill_tree(pid: int) -> None:
     )
 
 
+def locust_target_host(target_host: str) -> str:
+    """En Windows, `localhost` pasa a 127.0.0.1. Ahí escucha el SUT, sin el intento IPv6."""
+    if sys.platform != "win32":
+        return target_host
+    parsed = urlparse(target_host)
+    if (parsed.hostname or "").lower() != "localhost":
+        return target_host
+    port = parsed.port or 8000
+    scheme = parsed.scheme or "http"
+    return f"{scheme}://127.0.0.1:{port}"
+
+
 def signal_process_group(pid: int, sig: signal.Signals) -> None:
-    """Señal al process group del hijo. En Windows: CTRL_BREAK o taskkill."""
+    """Señal al process group. En Windows, taskkill del árbol: CTRL_BREAK llega al CMD."""
     if sys.platform == "win32":
-        if sig == signal.SIGINT:
-            try:
-                os.kill(pid, signal.CTRL_BREAK_EVENT)
-                return
-            except OSError:
-                pass
         _taskkill_tree(pid)
         return
     try:
