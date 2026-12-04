@@ -3,9 +3,12 @@
 from __future__ import annotations
 import os
 import sys
+from pathlib import Path
 import pytest
 from scripts.cmd_env_launch import (
+    ENV_COMMANDS,
     command_argv,
+    install_shims,
     main,
     parse_env_command,
     strip_line_continuations,
@@ -80,6 +83,72 @@ def test_main_aplica_el_entorno_y_usa_el_python_del_venv(monkeypatch: pytest.Mon
     assert code == 0
     assert captured["users"] == ["5"]
     assert captured["argv"] == [sys.executable, "performance/run_load_test.py"]
+
+
+def test_cmd_antepone_el_igual_al_primer_valor() -> None:
+    """CMD entrega el resto del comando empezando por `=5`."""
+    env, command = parse_env_command(
+        "LOCUST_USERS",
+        [
+            "=5",
+            "LOCUST_SPAWN_RATE=1",
+            "LOCUST_RUN_TIME=10s",
+            "python",
+            "performance/run_load_test.py",
+        ],
+    )
+    assert env == {
+        "LOCUST_USERS": "5",
+        "LOCUST_SPAWN_RATE": "1",
+        "LOCUST_RUN_TIME": "10s",
+    }
+    assert command == ["python", "performance/run_load_test.py"]
+
+
+def test_mezcla_igual_conservado_y_valor_suelto() -> None:
+    """Si CMD se come solo algunos '=', el valor de cada variable se conserva."""
+    env, command = parse_env_command(
+        "LOCUST_USERS",
+        [
+            "5",
+            "LOCUST_SPAWN_RATE=5",
+            "LOCUST_RUN_TIME=15s",
+            "python",
+            "performance/run_load_test.py",
+        ],
+    )
+    assert env["LOCUST_USERS"] == "5"
+    assert env["LOCUST_RUN_TIME"] == "15s"
+    assert command == ["python", "performance/run_load_test.py"]
+
+
+def test_perfil_smoke_con_el_igual_comido() -> None:
+    """`LOAD_PROFILE=smoke python ...` llega partido en programa y argumentos."""
+    env, command = parse_env_command(
+        "LOAD_PROFILE",
+        ["smoke", "python", "performance/run_load_test.py"],
+    )
+    assert env == {"LOAD_PROFILE": "smoke"}
+    assert command == ["python", "performance/run_load_test.py"]
+
+
+def test_valor_en_mayusculas_no_se_confunde_con_otra_variable() -> None:
+    """Un valor en mayúsculas sigue siendo el valor, no otra clave."""
+    env, command = parse_env_command("LOAD_PROFILE", ["DEFAULT", "python", "x.py"])
+    assert env == {"LOAD_PROFILE": "DEFAULT"}
+    assert command == ["python", "x.py"]
+
+
+def test_shims_cubren_los_prefijos_de_la_prueba_de_carga(tmp_path: Path) -> None:
+    """Cada variable que puede ir delante del comando tiene su .cmd."""
+    install_shims(tmp_path)
+    for name in (*ENV_COMMANDS, "locust"):
+        text = (tmp_path / f"{name}.cmd").read_text(encoding="ascii")
+        assert "cmd_env_launch.py" in text
+        assert "%*" in text
+    users = (tmp_path / "LOCUST_USERS.cmd").read_text(encoding="ascii")
+    assert "--env LOCUST_USERS" in users
+    assert "--run locust" in (tmp_path / "locust.cmd").read_text(encoding="ascii")
 
 
 def test_locust_directo_entra_como_modulo(monkeypatch: pytest.MonkeyPatch) -> None:

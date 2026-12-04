@@ -1,4 +1,9 @@
-"""Ejecuta en CMD un comando con prefijo `VAR=valor`, como lo hace bash."""
+"""Ejecuta en CMD un comando con prefijo `VAR=valor`, como lo hace bash.
+
+CMD parte `LOCUST_USERS=5` por el `=` y busca un programa llamado `LOCUST_USERS`.
+Al activar el venv, `enable_cmd_env.cmd` pone en el PATH un `.cmd` por cada
+variable. Ese `.cmd` reenvía aquí los argumentos ya separados.
+"""
 
 from __future__ import annotations
 import ctypes
@@ -8,6 +13,19 @@ import sys
 from ctypes import wintypes
 from pathlib import Path
 
+ENV_COMMANDS: tuple[str, ...] = (
+    "LOCUST_USERS",
+    "LOCUST_SPAWN_RATE",
+    "LOCUST_RUN_TIME",
+    "LOAD_PROFILE",
+    "TARGET_HOST",
+    "LOAD_TRANSFER_AMOUNT",
+    "LOAD_CURRENCY",
+    "DATABASE_PATH",
+    "LOAD_WAIT_MIN_SECONDS",
+    "LOAD_WAIT_MAX_SECONDS",
+    "LOAD_REQUEST_TIMEOUT_SECONDS",
+)
 _COMMANDS = frozenset({"python", "python.exe", "py", "locust", "locust.exe"})
 _STD_INPUT = wintypes.DWORD(0xFFFFFFF6)
 
@@ -25,38 +43,46 @@ def _is_command(token: str) -> bool:
 
 def parse_env_command(macro_key: str, tokens: list[str]) -> tuple[dict[str, str], list[str]]:
     """Separa asignaciones del comando. CMD a veces se come el signo '='."""
-    if any("=" in token for token in tokens):
-        return _parse_with_equals(macro_key, tokens)
-    return _parse_split_equals(macro_key, tokens)
-
-
-def _parse_with_equals(macro_key: str, tokens: list[str]) -> tuple[dict[str, str], list[str]]:
-    """Lee tokens que todavía traen `clave=valor`."""
-    env: dict[str, str] = {}
-    rest = tokens
-    if rest and rest[0].startswith("="):
-        env[macro_key] = rest[0][1:]
-        rest = rest[1:]
-    for index, token in enumerate(rest):
-        if "=" not in token or token.startswith("-"):
-            return env, rest[index:]
-        key, value = token.split("=", 1)
-        env[key] = value
-    return env, []
-
-
-def _parse_split_equals(macro_key: str, tokens: list[str]) -> tuple[dict[str, str], list[str]]:
-    """Reconstruye pares clave/valor cuando CMD ya separó el '='."""
     if not tokens:
         return {}, []
-    env = {macro_key: tokens[0]}
-    index = 1
-    while index < len(tokens) and not _is_command(tokens[index]):
-        if index + 1 >= len(tokens) or not _is_env_key(tokens[index]):
+    env, index = _take_macro_value(macro_key, tokens)
+    while index < len(tokens):
+        extra, index, done = _take_next_assignment(tokens, index)
+        if done:
             break
-        env[tokens[index]] = tokens[index + 1]
-        index += 2
+        env.update(extra)
     return env, tokens[index:]
+
+
+def _take_macro_value(macro_key: str, tokens: list[str]) -> tuple[dict[str, str], int]:
+    """El primer tramo es el valor de la variable que dio nombre al .cmd."""
+    first = tokens[0]
+    if _is_command(first):
+        return {}, 0
+    if first.startswith("="):
+        return {macro_key: first[1:]}, 1
+    key, sep, value = first.partition("=")
+    if sep and key == macro_key:
+        return {macro_key: value}, 1
+    return {macro_key: first}, 1
+
+
+def _take_next_assignment(
+    tokens: list[str], index: int
+) -> tuple[dict[str, str], int, bool]:
+    """Lee un par clave/valor. True si desde aquí ya empieza el comando."""
+    token = tokens[index]
+    if _is_command(token):
+        return {}, index, True
+    if "=" in token and not token.startswith("-"):
+        key, value = token.split("=", 1)
+        if _is_env_key(key):
+            return {key: value}, index + 1, False
+        return {}, index, True
+    nxt = index + 1
+    if _is_env_key(token) and nxt < len(tokens) and not _is_command(tokens[nxt]):
+        return {token: tokens[nxt]}, nxt + 1, False
+    return {}, index, True
 
 
 def strip_line_continuations(tokens: list[str]) -> tuple[list[str], bool]:
@@ -164,9 +190,31 @@ def run_command(tokens: list[str]) -> int:
     return int(completed.returncode)
 
 
+def _shim_text(arguments: str) -> str:
+    """Un .cmd: reenvía a este módulo lo que CMD ya separó por `=`."""
+    launch = '"%~dp0..\\python.exe" "%~dp0..\\..\\..\\scripts\\cmd_env_launch.py"'
+    return f"@echo off\r\n{launch} {arguments} %*\r\nexit /b\r\n"
+
+
+def _write_shim(path: Path, arguments: str) -> None:
+    """Escribe el .cmd en ASCII y CRLF para que CMD no altere `%*`."""
+    path.write_text(_shim_text(arguments), encoding="ascii", newline="")
+
+
+def install_shims(directory: Path) -> None:
+    """Crea los .cmd que CMD ejecuta al partir `VAR=valor` por el signo igual."""
+    directory.mkdir(parents=True, exist_ok=True)
+    for name in ENV_COMMANDS:
+        _write_shim(directory / f"{name}.cmd", f"--env {name}")
+    _write_shim(directory / "locust.cmd", "--run locust")
+
+
 def main(argv: list[str] | None = None) -> int:
-    """Punto de entrada de los alias `doskey` instalados al activar el venv."""
+    """Punto de entrada de los `.cmd` instalados al activar el venv."""
     args = list(sys.argv[1:] if argv is None else argv)
+    if len(args) >= 2 and args[0] == "--install-shims":
+        install_shims(Path(args[1]))
+        return 0
     if len(args) >= 2 and args[0] == "--run" and args[1] == "locust":
         return run_command(["locust", *args[2:]])
     if len(args) >= 2 and args[0] == "--env":
