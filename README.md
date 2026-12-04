@@ -358,11 +358,11 @@ saldos negativos, `0` débitos duplicados por `Idempotency-Key` y cuadre contabl
 
 Abrir el HTML de la última corrida:
 
-| SO                         | Comando                            |
-| -------------------------- | ---------------------------------- |
-| macOS                      | `open reports/locust-report.html`  |
-| Windows (CMD)              | `start reports/locust-report.html` |
-| Linux                      | `xdg-open reports/locust-report.html` |
+| SO            | Comando                               |
+| ------------- | ------------------------------------- |
+| macOS         | `open reports/locust-report.html`     |
+| Windows (CMD) | `start reports/locust-report.html`    |
+| Linux         | `xdg-open reports/locust-report.html` |
 
 Verificación financiera independiente sobre SQLite (retorna exit code `1` ante anomalías):
 

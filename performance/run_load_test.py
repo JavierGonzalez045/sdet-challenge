@@ -1,6 +1,7 @@
 """Lanzador headless de Locust parametrizado por variables de entorno."""
 
 from __future__ import annotations
+import argparse
 import os
 import signal
 import subprocess
@@ -89,6 +90,29 @@ def _prepend_repo_pythonpath(env: dict[str, str]) -> None:
     current = [part for part in env.get("PYTHONPATH", "").split(os.pathsep) if part]
     if root not in current:
         env["PYTHONPATH"] = os.pathsep.join([root, *current])
+
+
+def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Flags equivalentes a LOCUST_* y LOAD_PROFILE. CMD no acepta VAR=valor comando."""
+    parser = argparse.ArgumentParser(description="Prueba de carga Locust contra el SUT.")
+    parser.add_argument("--users", type=int, default=None, help="LOCUST_USERS.")
+    parser.add_argument("--spawn-rate", type=int, default=None, help="LOCUST_SPAWN_RATE.")
+    parser.add_argument("--run-time", default=None, help="LOCUST_RUN_TIME, por ejemplo 15s.")
+    parser.add_argument("--profile", default=None, help="LOAD_PROFILE.")
+    return parser.parse_args(argv)
+
+
+def apply_cli_overrides(argv: list[str] | None = None) -> None:
+    """Copia los flags al entorno para que ganen igual que una variable explícita."""
+    args = _parse_args(argv)
+    if args.users is not None:
+        os.environ["LOCUST_USERS"] = str(args.users)
+    if args.spawn_rate is not None:
+        os.environ["LOCUST_SPAWN_RATE"] = str(args.spawn_rate)
+    if args.run_time is not None:
+        os.environ["LOCUST_RUN_TIME"] = args.run_time
+    if args.profile is not None:
+        os.environ["LOAD_PROFILE"] = args.profile
 
 
 def _effective_settings() -> tuple[TestSettings, str]:
@@ -187,6 +211,7 @@ def _run_locust(settings: TestSettings, profile_name: str) -> int:
 def main() -> int:
     """Asegura el SUT local, ejecuta Locust y apaga solo el proceso que arrancó."""
     global _active_sut
+    apply_cli_overrides()
     settings, profile_name = _effective_settings()
     print_opening_banner(settings, profile=get_active_profile())
     try:

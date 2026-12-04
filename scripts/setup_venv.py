@@ -571,6 +571,27 @@ def resolve_python(family: str) -> list[str] | None:
     return python_cmd
 
 
+_CMD_ENV_HOOK = (
+    'if exist "%~dp0..\\..\\scripts\\enable_cmd_env.cmd" '
+    'call "%~dp0..\\..\\scripts\\enable_cmd_env.cmd"\r\n'
+)
+
+
+def hook_windows_activate() -> None:
+    """Al activar el venv en CMD, enseña a leer `VAR=valor comando` como en bash."""
+    if sys.platform != "win32":
+        return
+    activate = VENV_DIR / "Scripts" / "activate.bat"
+    if not activate.is_file():
+        return
+    text = activate.read_text(encoding="utf-8", errors="replace")
+    if "enable_cmd_env.cmd" in text:
+        return
+    if not text.endswith("\n") and not text.endswith("\r"):
+        text += "\r\n"
+    activate.write_text(text + _CMD_ENV_HOOK, encoding="utf-8", newline="\n")
+
+
 def _write_activate_marker(family: str) -> None:
     """Escribe un marcador para que el launcher active el venv en la shell padre."""
     marker = REPO_ROOT / ".venv" / ".setup_activate"
@@ -615,6 +636,7 @@ def main() -> int:
         return 1
 
     _write_activate_marker(family)
+    hook_windows_activate()
     _print_summary(family)
     return 0
 
